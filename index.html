@@ -209,8 +209,10 @@
   .preview-foot{display:flex;gap:8px;padding:12px 14px;border-top:1px solid var(--line);flex-wrap:wrap}
   .preview-foot .act{flex:1;min-width:140px}
   .preview-foot .open-tab{flex:1;min-width:140px;display:flex;align-items:center;justify-content:center;
-                          border:1.5px solid var(--line);border-radius:13px;color:var(--blue);font-weight:700;
+                          border:1.5px solid var(--navy);border-radius:13px;background:var(--navy);color:#fff;
+                          font:inherit;font-weight:800;cursor:pointer;
                           text-decoration:none;min-height:58px;padding:7px 8px;text-align:center}
+  .preview-foot .open-tab:active{transform:translateY(1px)}
   @media (prefers-reduced-motion: reduce){#toast{transition:none}}
 </style>
 </head>
@@ -369,10 +371,10 @@
       <span class="pdf-ico">PDF</span>
       <div class="pf-name" id="previewFileName"></div>
       <div class="pf-size" id="previewFileSize"></div>
-      <p class="pf-hint">PDF-nya sudah jadi. Ketuk <b>Buka PDF</b> untuk melihat isinya, <b>Unduh PDF</b> untuk menyimpan ke HP, atau langsung <b>Kirim ke WhatsApp</b>.</p>
+      <p class="pf-hint">PDF-nya sudah jadi. Ketuk <b>Buka PDF</b>, lalu pilih <b>aplikasi pembuka PDF</b> di HP (mis. Drive, Adobe, atau WPS) untuk melihat isinya. Atau <b>Unduh PDF</b> untuk menyimpan ke HP, dan <b>Kirim ke WhatsApp</b> untuk mengirimnya.</p>
     </div>
     <div class="preview-foot">
-      <a class="open-tab" id="previewOpenTab" href="#" target="_blank" rel="noopener">Buka PDF</a>
+      <button type="button" class="open-tab" id="previewOpenTab">Buka PDF</button>
       <a class="act act-pdf" id="previewDownload" href="#" download style="display:flex;align-items:center;justify-content:center;text-decoration:none">Unduh PDF</a>
       <button type="button" class="act act-wa" id="previewWa">Kirim ke WhatsApp</button>
     </div>
@@ -1417,7 +1419,10 @@ function summaryText(){
 
 function makePdfBlob(){
   var doc=buildPDF();
-  return {blob:doc.output("blob"), name:pdfFilename()};
+  /* pastikan mime application/pdf supaya HP mengenali file ini sebagai PDF
+     dan menawarkan aplikasi pembuka PDF saat dibuka/dibagikan */
+  var blob=new Blob([doc.output("blob")],{type:"application/pdf"});
+  return {blob:blob, name:pdfFilename()};
 }
 function downloadBlob(blob,name){
   var url=URL.createObjectURL(blob);
@@ -1502,7 +1507,6 @@ $("btnPreview").addEventListener("click",function(){
     if(previewUrl){ var old=previewUrl; setTimeout(function(){ URL.revokeObjectURL(old); },60000); }
     previewUrl=URL.createObjectURL(out.blob);
     $("previewFrame").src=previewUrl;
-    $("previewOpenTab").href=previewUrl;
     var dl=$("previewDownload");
     dl.href=previewUrl; dl.setAttribute("download",out.name);
     $("previewName").textContent=out.name;
@@ -1517,6 +1521,42 @@ $("previewClose").addEventListener("click",closePreview);
 $("previewModal").addEventListener("click",function(e){ if(e.target===this) closePreview(); });
 document.addEventListener("keydown",function(e){
   if(e.key==="Escape" && $("previewModal").classList.contains("open")) closePreview();
+});
+/* Buka PDF di aplikasi pembuka PDF di HP, bukan iframe/tab kosong.
+   Blob PDF yang dibuka sebagai tautan biasa sering tampil kosong di
+   browser HP / mode aplikasi (PWA), jadi file PDF-nya diserahkan ke
+   sistem HP lewat menu bagikan bawaan dengan mime application/pdf —
+   Android lalu menawarkan aplikasi pembuka PDF yang terpasang
+   (Drive, Adobe, WPS, dll) untuk membukanya. Kalau menu itu tidak
+   tersedia/gagal, dicoba buka di tab baru, terakhir diunduh supaya
+   file-nya bisa dibuka dari folder unduhan. Di desktop tab baru
+   sudah membuka penampil PDF bawaan browser. */
+function openPdfTabOrDownload(out){
+  var url=(previewOut===out && previewUrl)? previewUrl : URL.createObjectURL(out.blob);
+  var win=null;
+  try{ win=window.open(url,"_blank"); }catch(e){}
+  if(win){ try{ win.opener=null; }catch(e){} return; }
+  downloadBlob(out.blob,out.name);
+  toast("PDF diunduh — buka file-nya dengan aplikasi pembuka PDF");
+}
+function openPdfInViewer(out){
+  if(!out) return;
+  var coarse=window.matchMedia && window.matchMedia("(pointer:coarse)").matches;
+  var file=null;
+  try{ file=new File([out.blob],out.name,{type:"application/pdf"}); }catch(e){}
+  if(coarse && file && navigator.canShare && navigator.canShare({files:[file]})){
+    toast("Pilih aplikasi pembuka PDF\u2026");
+    navigator.share({files:[file],title:out.name})
+      .catch(function(err){
+        if(err && err.name==="AbortError") return; /* pengguna membatalkan pilihan */
+        openPdfTabOrDownload(out);
+      });
+    return;
+  }
+  openPdfTabOrDownload(out);
+}
+$("previewOpenTab").addEventListener("click",function(){
+  openPdfInViewer(previewOut);
 });
 $("previewDownload").addEventListener("click",function(e){
   if(!previewOut) return;
