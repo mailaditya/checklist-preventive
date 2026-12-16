@@ -1,0 +1,1546 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Checklist Preventive Activity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
+<!-- jsPDF dibawa langsung di assets/ supaya PDF tetap bisa dibuat dari link publik
+     walau CDN luar terblokir / koneksi lemah di browser HP -->
+<script src="assets/jspdf.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#e9edf1; --card:#ffffff; --ink:#15222d; --muted:#5d6d7a; --line:#d3dbe2;
+    --navy:#0d2b45; --blue:#1470c4; --yellow:#f6c500; --yellow-ink:#191400;
+    --red:#d92d20; --red-soft:#fdeceb; --green:#1d9e50; --green-dark:#128c4a;
+    --chip-bg:#f2f5f8; --input-bg:#fbfcfd; --shadow:0 1px 3px rgba(13,43,69,.10),0 4px 14px rgba(13,43,69,.06);
+    --bar-bg:rgba(255,255,255,.96);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0d141b; --card:#16212b; --ink:#edf3f8; --muted:#9db0bf; --line:#2a3a47;
+      --navy:#0a1e30; --blue:#4da3e8; --chip-bg:#1d2c39; --input-bg:#101a23;
+      --red:#ff6b5e; --red-soft:#3d1d1a; --shadow:0 1px 3px rgba(0,0,0,.4);
+      --bar-bg:rgba(18,28,38,.97);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Barlow",system-ui,sans-serif;font-size:16px;line-height:1.4;
+       padding-bottom:calc(96px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  .wrap{max-width:900px;margin:0 auto;padding:0 12px}
+  /* header band */
+  .band{background:var(--navy);color:#fff;padding:14px 0 12px;border-bottom:4px solid var(--yellow)}
+  .band .wrap{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .logo-img{display:block;height:40px;width:auto;border-radius:4px;flex:none}
+  .logo-rps-wrap{background:#fff;border-radius:6px;padding:3px 7px;display:inline-flex;flex:none}
+  .logo-rps-wrap .logo-img{height:34px;border-radius:0}
+  .band h1{font-family:"Barlow Semi Condensed";font-size:clamp(20px,5.4vw,28px);font-weight:700;margin:0;flex:1 1 230px;line-height:1.1;text-align:center}
+  .draft-status{font-size:13px;color:#c8d8e6;width:100%}
+  .draft-status b{color:var(--yellow);font-weight:600}
+  /* sections */
+  section.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);
+               padding:16px 14px 14px;margin:14px 0}
+  section.card>h2{font-family:"Barlow Semi Condensed";font-size:20px;font-weight:700;margin:0 0 4px;display:flex;align-items:center;gap:9px}
+  section.card>h2 .no{background:var(--yellow);color:var(--yellow-ink);width:26px;height:26px;border-radius:7px;flex:none;
+                      display:inline-flex;align-items:center;justify-content:center;font-size:16px;font-weight:800}
+  .hint{color:var(--muted);font-size:14px;margin:0 0 12px}
+  .grid{display:grid;gap:10px}
+  .g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+  @media(max-width:560px){.g4{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}}
+  @media(max-width:380px){.g2{grid-template-columns:1fr}.g3{grid-template-columns:1fr 1fr}}
+  /* jam & koordinat: jangan sampai input terjepit tombol di HP */
+  @media(max-width:640px){
+    .time-grid{grid-template-columns:1fr 1fr}
+    .time-grid .field:first-child{grid-column:1/-1}
+    .time-grid .row{flex-direction:column}
+    .time-grid .mini-btn{min-height:42px}
+    .coord-grid{grid-template-columns:1fr}
+  }
+  .field{display:flex;flex-direction:column;gap:4px;min-width:0}
+  .field label{font-size:13.5px;font-weight:600;color:var(--muted)}
+  .field .row{display:flex;gap:6px}
+  .field .row input{flex:1;min-width:0}
+  input,textarea{font:inherit;color:var(--ink);background:var(--input-bg);border:1.5px solid var(--line);border-radius:10px;
+                 padding:10px 11px;min-height:46px;width:100%}
+  textarea{min-height:96px;resize:vertical}
+  input:focus,textarea:focus{outline:2px solid var(--blue);outline-offset:1px;border-color:var(--blue)}
+  input[type=number]{text-align:center;font-weight:600}
+  .unit{font-size:13px;color:var(--muted);font-weight:600}
+  .mini-btn{font:inherit;font-size:13.5px;font-weight:700;border:1.5px solid var(--line);background:var(--chip-bg);color:var(--ink);
+            border-radius:10px;padding:0 12px;min-height:46px;cursor:pointer;flex:none}
+  .mini-btn:active{transform:translateY(1px)}
+  .subhead{font-family:"Barlow Semi Condensed";font-weight:700;font-size:16.5px;margin:14px 0 8px;color:var(--ink)}
+  .subhead:first-of-type{margin-top:2px}
+  .total-line{margin-top:10px;font-weight:700;font-size:15px}
+  .total-line span{color:var(--blue)}
+  /* checklist rows */
+  .pole-row{border:1.5px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;background:var(--input-bg)}
+  .pole-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .pole-head .spacer{flex:1}
+  .pole-head .count{font-size:13px;font-weight:700;color:var(--green-dark);flex:none;text-align:right}
+  @media (prefers-color-scheme: dark){.pole-head .count{color:#4ade80}}
+  .pole-fields{display:grid;gap:8px;margin-bottom:4px}
+  .pole-fields .field label{font-size:13px}
+  textarea.pole-id{min-height:48px;font-weight:700;font-size:17px;letter-spacing:.02em;resize:none;overflow:hidden;
+                   padding:10px 11px;line-height:1.3;word-break:break-all}
+  textarea.pole-note{min-height:52px;resize:none;overflow:hidden;padding:9px 11px;line-height:1.35}
+  .del-btn{flex:none;width:42px;height:42px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);
+           color:var(--red);font-size:19px;font-weight:700;cursor:pointer;line-height:1}
+  .chip-group{margin-top:7px}
+  .chip-group .glabel{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{font:inherit;font-weight:700;font-size:15px;min-height:42px;min-width:58px;padding:6px 10px;border-radius:10px;
+        border:1.5px solid var(--line);background:var(--chip-bg);color:var(--ink);cursor:pointer}
+  .chip .tick{display:none;font-weight:800}
+  .chip[aria-pressed="true"]{background:#e3f4e8;border:2px solid var(--green-dark);color:#0b5c2e;padding:5px 9px}
+  .chip[aria-pressed="true"] .tick{display:inline}
+  @media (prefers-color-scheme: dark){
+    .chip[aria-pressed="true"]{background:#123324;border-color:#2fbf71;color:#7ee2a8}
+  }
+  /* impor KML/KMZ */
+  .import-box{border:1.5px dashed var(--blue);border-radius:12px;padding:12px;margin-bottom:12px;background:var(--chip-bg)}
+  .import-btn{width:100%;min-height:56px;font:inherit;font-weight:800;font-size:17px;border-radius:12px;cursor:pointer;
+              border:none;background:var(--navy);color:#fff;padding:10px 14px;line-height:1.2}
+  @media (prefers-color-scheme: dark){.import-btn{background:var(--yellow);color:var(--yellow-ink)}}
+  .import-btn:active{transform:translateY(1px)}
+  .import-btn:disabled{opacity:.6}
+  .import-hint{color:var(--muted);font-size:14px;margin:8px 2px 0}
+  .import-status{font-size:14.5px;font-weight:700;color:var(--green-dark);margin:8px 2px 0;display:none;word-break:break-word}
+  @media (prefers-color-scheme: dark){.import-status{color:#4ade80}}
+  .import-status.show{display:block}
+  .ss-warn{display:none;margin-top:10px;border:2px solid var(--yellow);background:#fff8db;color:#4a3d00;
+           border-radius:12px;padding:11px 12px;font-size:15px;font-weight:600;line-height:1.4}
+  @media (prefers-color-scheme: dark){.ss-warn{background:#3a3208;color:#ffe98a}}
+  .ss-warn.show{display:block}
+  .ss-warn button{margin-top:9px;width:100%;min-height:52px;font:inherit;font-weight:800;font-size:16px;
+                  border:none;border-radius:11px;background:var(--yellow);color:var(--yellow-ink);cursor:pointer}
+  .add-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+  .add-btn{flex:1;min-height:50px;font:inherit;font-weight:700;font-size:16px;border-radius:12px;cursor:pointer;
+           border:2px dashed var(--blue);background:transparent;color:var(--blue);min-width:150px}
+  .summary-counts{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+  .summary-counts .sc{background:#e3f4e8;color:#0b5c2e;font-weight:700;font-size:14px;border-radius:999px;padding:4px 11px}
+  @media (prefers-color-scheme: dark){.summary-counts .sc{background:#123324;color:#7ee2a8}}
+  .summary-counts .none{color:var(--muted);font-size:14px}
+  /* resume segmented */
+  .segmented{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .segmented .seg{display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;border:1.5px solid var(--line);
+                  border-radius:12px;font:inherit;font-weight:700;font-size:17px;background:var(--chip-bg);color:var(--ink);cursor:pointer;padding:8px}
+  .segmented .seg[aria-checked="true"]{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .segmented .seg:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  @media (prefers-color-scheme: dark){.segmented .seg[aria-checked="true"]{background:var(--yellow);color:var(--yellow-ink);border-color:var(--yellow)}}
+  /* signature */
+  .sig-box{border:1.5px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
+  #sigCanvas{display:block;width:100%;height:190px;touch-action:none;cursor:crosshair}
+  .sig-actions{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+  .sig-actions .spacer{flex:1}
+  /* legend */
+  .legend{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 16px;font-size:14px}
+  @media(max-width:700px){.legend{grid-template-columns:1fr 1fr}}
+  .legend div{padding:2px 0}
+  .legend b{display:inline-block;min-width:38px;color:var(--blue)}
+  /* sticky action bar */
+  .actionbar{position:fixed;left:0;right:0;bottom:0;background:var(--bar-bg);border-top:1px solid var(--line);
+             padding:10px 12px calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:40;
+             backdrop-filter:blur(6px)}
+  .actionbar .inner{max-width:900px;margin:0 auto;display:flex;gap:7px}
+  .act{font:inherit;font-weight:800;font-size:15.5px;border-radius:13px;border:none;cursor:pointer;min-height:58px;padding:7px 8px;line-height:1.15}
+  .act-preview{flex:1.05;background:var(--navy);color:#fff}
+  @media (prefers-color-scheme: dark){.act-preview{background:#24455f}}
+  .act-pdf{flex:1.05;background:var(--yellow);color:var(--yellow-ink)}
+  .act-wa{flex:1.25;background:var(--green);color:#fff}
+  .act-reset{flex:.55;background:transparent;border:1.5px solid var(--line);color:var(--muted);font-weight:700}
+  .act:active{transform:translateY(1px)}
+  .act:disabled{opacity:.55}
+  /* toast + modal */
+  #toast{position:fixed;left:50%;transform:translate(-50%,20px);bottom:calc(104px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+         background:var(--navy);color:#fff;font-weight:600;font-size:15px;padding:11px 18px;border-radius:999px;opacity:0;
+         pointer-events:none;transition:.25s;z-index:60;max-width:92vw;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  .modal-back{position:fixed;inset:0;background:rgba(5,15,25,.55);display:none;align-items:center;justify-content:center;z-index:70;padding:18px}
+  .modal-back.open{display:flex}
+  .modal{background:var(--card);color:var(--ink);border-radius:16px;padding:20px;max-width:400px;width:100%}
+  .modal h3{margin:0 0 8px;font-family:"Barlow Semi Condensed";font-size:22px}
+  .modal p{margin:0 0 16px;color:var(--muted)}
+  .modal .btns{display:flex;gap:8px}
+  .modal .btns button{flex:1;min-height:50px;font:inherit;font-weight:800;border-radius:12px;cursor:pointer;border:1.5px solid var(--line);background:var(--chip-bg);color:var(--ink)}
+  .modal .btns .danger{background:var(--red);border-color:var(--red);color:#fff}
+  /* pratinjau PDF */
+  .preview-back{position:fixed;inset:0;background:rgba(5,15,25,.72);display:none;z-index:80;
+                padding:12px;padding-bottom:calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  .preview-back.open{display:flex}
+  .preview-box{background:var(--card);color:var(--ink);border-radius:16px;width:100%;max-width:860px;margin:auto;
+               display:flex;flex-direction:column;max-height:100%;overflow:hidden}
+  .preview-head{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+  .preview-head h3{margin:0;font-family:"Barlow Semi Condensed";font-size:21px;flex:1;line-height:1.1}
+  .preview-head .fname{font-size:12.5px;color:var(--muted);word-break:break-all}
+  .preview-close{flex:none;width:42px;height:42px;border-radius:10px;border:1.5px solid var(--line);
+                 background:var(--chip-bg);color:var(--ink);font-size:20px;font-weight:700;cursor:pointer;line-height:1}
+  #previewFrame{flex:1;width:100%;min-height:52dvh;border:0;background:#525659}
+  /* Di HP, PDF di dalam iframe tampil kosong (browser Android tidak
+     me-render PDF tertanam) — ganti kartu file + tombol buka/unduh. */
+  .preview-file{display:none;padding:26px 18px;text-align:center}
+  .preview-file .pdf-ico{font-family:"Barlow Semi Condensed";font-weight:800;font-size:22px;color:#fff;
+                         background:var(--red);border-radius:12px;display:inline-block;padding:14px 18px;letter-spacing:.04em}
+  .preview-file .pf-name{font-weight:700;margin-top:14px;word-break:break-all}
+  .preview-file .pf-size{color:var(--muted);font-size:14px;margin-top:2px}
+  .preview-file .pf-hint{color:var(--muted);font-size:14.5px;margin:12px auto 0;max-width:340px}
+  @media (pointer:coarse){
+    #previewFrame{display:none}
+    .preview-file{display:block}
+  }
+  .preview-foot{display:flex;gap:8px;padding:12px 14px;border-top:1px solid var(--line);flex-wrap:wrap}
+  .preview-foot .act{flex:1;min-width:140px}
+  .preview-foot .open-tab{flex:1;min-width:140px;display:flex;align-items:center;justify-content:center;
+                          border:1.5px solid var(--line);border-radius:13px;color:var(--blue);font-weight:700;
+                          text-decoration:none;min-height:58px;padding:7px 8px;text-align:center}
+  @media (prefers-reduced-motion: reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+
+<header class="band">
+  <div class="wrap">
+    <img class="logo-img" src="assets/logo-iforte.png" alt="iFORTE" width="234" height="70">
+    <h1>Checklist Form Preventive Activity</h1>
+    <span class="logo-rps-wrap"><img class="logo-img" src="assets/logo-rps.png" alt="RPS — PT Rizki Prima Sakti" width="191" height="69"></span>
+    <div class="draft-status" id="draftStatus">Isi form di bawah, lalu unduh PDF atau kirim ke WhatsApp. <b>Draft tersimpan otomatis</b> di HP ini.</div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- 1 INFO -->
+  <section class="card">
+    <h2><span class="no">1</span> Info Span</h2>
+    <p class="hint">Data pekerjaan preventive hari ini.</p>
+    <div class="grid g2">
+      <div class="field"><label for="date">Date (Tanggal)</label><input type="date" id="date"></div>
+      <div class="field"><label for="area">Area</label><input type="text" id="area" placeholder="mis. Jakarta Timur" autocomplete="off"></div>
+      <div class="field"><label for="ringId">Ring ID</label><input type="text" id="ringId" placeholder="mis. RING-01" autocomplete="off"></div>
+      <div class="field"><label for="customer">Customer</label><input type="text" id="customer" placeholder="Nama customer" autocomplete="off"></div>
+      <div class="field"><label for="teamMember">Team Member</label><input type="text" id="teamMember" placeholder="Nama anggota tim" autocomplete="off"></div>
+      <div class="field"><label for="spanName">Span Name</label><input type="text" id="spanName" placeholder="mis. SPAN A – B" autocomplete="off"></div>
+    </div>
+    <div class="grid g3 time-grid" style="margin-top:10px">
+      <div class="field"><label for="distance">Distance <span class="unit">(Meter)</span></label>
+        <input type="number" id="distance" inputmode="numeric" min="0" placeholder="0"></div>
+      <div class="field"><label for="startTime">Start (WIB)</label>
+        <div class="row"><input type="time" id="startTime"><button type="button" class="mini-btn" data-now="startTime">Sekarang</button></div></div>
+      <div class="field"><label for="finishTime">Finish (WIB)</label>
+        <div class="row"><input type="time" id="finishTime"><button type="button" class="mini-btn" data-now="finishTime">Sekarang</button></div></div>
+    </div>
+  </section>
+
+  <!-- 2 MATERIAL -->
+  <section class="card">
+    <h2><span class="no">2</span> Material</h2>
+    <p class="hint">Jumlah material yang terpakai. Kosongkan kalau tidak pakai.</p>
+    <div class="grid g3" id="materialGrid"></div>
+  </section>
+
+  <!-- 3 KOORDINAT & POLE -->
+  <section class="card">
+    <h2><span class="no">3</span> Coordinate &amp; Pole ID</h2>
+    <p class="hint">Titik awal dan akhir span — terisi otomatis dari pole <b>pertama &amp; terakhir</b> saat impor KML/KMZ di bagian 5.</p>
+    <div class="grid g2 coord-grid">
+      <div class="field"><label for="coordAwal">Coordinate Awal</label>
+        <input type="text" id="coordAwal" placeholder="-6.200000, 106.800000" autocomplete="off"></div>
+      <div class="field"><label for="coordAkhir">Coordinate Akhir</label>
+        <input type="text" id="coordAkhir" placeholder="-6.210000, 106.810000" autocomplete="off"></div>
+      <div class="field"><label for="poleAwal">Pole ID Awal</label><input type="text" id="poleAwal" placeholder="ID pole awal" autocomplete="off"></div>
+      <div class="field"><label for="poleAkhir">Pole ID Akhir</label><input type="text" id="poleAkhir" placeholder="ID pole akhir" autocomplete="off"></div>
+    </div>
+    <div class="subhead">Total Pole</div>
+    <div class="grid g3">
+      <div class="field"><label for="pole7">Pole 7M</label><input type="number" id="pole7" inputmode="numeric" min="0" placeholder="0"></div>
+      <div class="field"><label for="pole9">Pole 9M</label><input type="number" id="pole9" inputmode="numeric" min="0" placeholder="0"></div>
+      <div class="field"><label for="crossing">Crossing</label><input type="number" id="crossing" inputmode="numeric" min="0" placeholder="0"></div>
+    </div>
+    <div class="total-line">Total semua pole: <span id="totalPoleOut">0</span></div>
+  </section>
+
+  <!-- 4 KABEL -->
+  <section class="card">
+    <h2><span class="no">4</span> Kabel, Slack &amp; Closure</h2>
+    <p class="hint">Kolom <b>....C</b> isi bebas, mis. <i>96C: 2</i>.</p>
+    <div id="cableGroups"></div>
+  </section>
+
+  <!-- 5 CHECKLIST -->
+  <section class="card">
+    <h2><span class="no">5</span> Checklist per Pole</h2>
+    <p class="hint">Satu baris = satu pole. Isi <b>ID Pole</b> (tampil penuh, tidak terpotong) dan <b>keterangan</b> di bawahnya, lalu <b>ketuk kode</b> temuan di pole itu — kode terpilih diberi tanda <b>✓ centang</b> (ketuk lagi untuk membatalkan).</p>
+    <div class="import-box">
+      <button type="button" class="import-btn" id="btnImportKml">Impor ID Pole dari KML/KMZ</button>
+      <input type="file" id="kmlFile" accept=".kml,.kmz,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,text/xml,application/xml,application/zip,*/*" hidden>
+      <div class="ss-warn" id="ssWarn" role="alert">
+        Keterangan <b>ss12/ss24 belum ada</b> di bawah ID Pole pada draft ini (draft lama dari impor sebelumnya), padahal Total Slack sudah terisi.
+        Ketuk tombol di bawah lalu pilih file KML/KMZ yang sama — ss12/ss24 langsung tertulis di bawah ID Pole-nya, centang &amp; isian lain tidak hilang.
+        <button type="button" id="btnReimportKml">Impor Ulang KML/KMZ — Masukkan ss12/ss24</button>
+      </div>
+      <p class="import-hint">Pilih file <b>.kml</b> / <b>.kmz</b> — ID Pole terisi berurutan, kode di keterangan KML (KN, NSB, PC, dll) langsung <b>tercentang</b>, <b>ss12/ss24</b> dihitung ke Total Slack <b>dan tetap ditulis sebagai teks biasa di keterangan di bawah ID Pole</b>, <b>c12/c24</b> ke Total Closure, <b>T7/T9</b> ke Total Pole. Pole ID &amp; Coordinate (tikor) Awal–Akhir diambil dari pole pertama &amp; terakhir. Impor ulang file yang sama aman: centangnya langsung masuk, isian manual tidak hilang.</p>
+      <p class="import-status" id="importStatus" role="status" aria-live="polite"></p>
+    </div>
+    <div id="poleRows"></div>
+    <div class="add-row">
+      <button type="button" class="add-btn" id="addOne">+ Tambah 1 Pole</button>
+      <button type="button" class="add-btn" id="addTen">+ Tambah 10 Pole</button>
+    </div>
+    <div class="subhead">Ringkasan Temuan</div>
+    <div class="summary-counts" id="summaryCounts"><span class="none">Belum ada kode yang ditandai.</span></div>
+  </section>
+
+  <!-- 6 REMARK -->
+  <section class="card">
+    <h2><span class="no">6</span> Remark &amp; Resume</h2>
+    <div class="field"><label for="remark">Remark (Catatan)</label>
+      <textarea id="remark" placeholder="Catatan temuan, tindak lanjut, kendala di lapangan…"></textarea></div>
+    <div class="subhead">Resume</div>
+    <div class="segmented" role="radiogroup" aria-label="Resume">
+      <button type="button" class="seg" role="radio" aria-checked="false" data-resume="Closed">☐&nbsp; Closed</button>
+      <button type="button" class="seg" role="radio" aria-checked="false" data-resume="Open">☐&nbsp; Open</button>
+    </div>
+  </section>
+
+  <!-- 7 TTD -->
+  <section class="card">
+    <h2><span class="no">7</span> Tanda Tangan</h2>
+    <p class="hint">Gambar tanda tangan dengan jari di kotak putih ini.</p>
+    <div class="sig-box"><canvas id="sigCanvas" width="900" height="380" aria-label="Kotak tanda tangan"></canvas></div>
+    <div class="sig-actions">
+      <div class="field" style="flex:1;min-width:180px"><label for="namaTtd">Nama penanda tangan (opsional)</label>
+        <input type="text" id="namaTtd" placeholder="Nama jelas" autocomplete="off"></div>
+      <button type="button" class="mini-btn" id="clearSig" style="min-height:52px">Hapus Tanda Tangan</button>
+    </div>
+  </section>
+
+  <!-- LEGEND -->
+  <section class="card">
+    <h2>Keterangan Kode</h2>
+    <div class="legend" id="legend"></div>
+  </section>
+
+</main>
+
+<div class="actionbar">
+  <div class="inner">
+    <button type="button" class="act act-preview" id="btnPreview">Pratinjau PDF</button>
+    <button type="button" class="act act-pdf" id="btnPdf">Unduh PDF</button>
+    <button type="button" class="act act-wa" id="btnWa">Kirim ke WhatsApp</button>
+    <button type="button" class="act act-reset" id="btnReset">Reset</button>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<div class="preview-back" id="previewModal" role="dialog" aria-modal="true" aria-labelledby="previewTitle">
+  <div class="preview-box">
+    <div class="preview-head">
+      <div style="flex:1;min-width:0">
+        <h3 id="previewTitle">Pratinjau PDF</h3>
+        <div class="fname" id="previewName"></div>
+      </div>
+      <button type="button" class="preview-close" id="previewClose" aria-label="Tutup pratinjau">×</button>
+    </div>
+    <iframe id="previewFrame" title="Pratinjau PDF checklist"></iframe>
+    <div class="preview-file" id="previewFile">
+      <span class="pdf-ico">PDF</span>
+      <div class="pf-name" id="previewFileName"></div>
+      <div class="pf-size" id="previewFileSize"></div>
+      <p class="pf-hint">PDF-nya sudah jadi. Ketuk <b>Buka PDF</b> untuk melihat isinya, <b>Unduh PDF</b> untuk menyimpan ke HP, atau langsung <b>Kirim ke WhatsApp</b>.</p>
+    </div>
+    <div class="preview-foot">
+      <a class="open-tab" id="previewOpenTab" href="#" target="_blank" rel="noopener">Buka PDF</a>
+      <a class="act act-pdf" id="previewDownload" href="#" download style="display:flex;align-items:center;justify-content:center;text-decoration:none">Unduh PDF</a>
+      <button type="button" class="act act-wa" id="previewWa">Kirim ke WhatsApp</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-back" id="resetModal" role="dialog" aria-modal="true" aria-labelledby="resetTitle">
+  <div class="modal">
+    <h3 id="resetTitle">Kosongkan form?</h3>
+    <p>Semua isian, checklist, tanda tangan, dan draft akan dihapus. Pastikan PDF-nya sudah diunduh / terkirim.</p>
+    <div class="btns">
+      <button type="button" id="resetCancel">Batal</button>
+      <button type="button" class="danger" id="resetConfirm">Ya, Kosongkan</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-back" id="importModal" role="dialog" aria-modal="true" aria-labelledby="importTitle">
+  <div class="modal">
+    <h3 id="importTitle">Ganti baris pole yang ada?</h3>
+    <p id="importModalText">Baris pole saat ini sudah ada isian checklist-nya. Impor akan mengganti semua baris dengan ID Pole dari file, dan centang/keterangan yang sudah diisi akan hilang.</p>
+    <div class="btns">
+      <button type="button" id="importCancel">Batal</button>
+      <button type="button" class="danger" id="importConfirm">Ya, Ganti</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============ data kode ============ */
+var CODE_GROUPS = [
+  {label:"Aksesoris", codes:["AL","NA","NSB","NSS"]},
+  {label:"Closure",   codes:["CB","PC","CG"]},
+  {label:"Kabel",     codes:["KN","PK","KC"]},
+  {label:"Pole",      codes:["PB","PL","PP","GP9","SP7","SP9","PH"]}
+];
+var CODES = [];
+CODE_GROUPS.forEach(function(g){ CODES = CODES.concat(g.codes); });
+var MEANING = {
+  AL:"Aksesoris lepas", NA:"No aksesoris", NSB:"No steel band", NSS:"No slack support",
+  CB:"Closure botol", PC:"Perapihan Closure", CG:"Closure gantung",
+  KN:"Kabel Ngondoy atau Jatuh", PK:"Perapian Kabel", KC:"Kabel Cacat",
+  PB:"Pole bengkok", PL:"Pole Miring", PP:"Pemindahan pole",
+  GP9:"Ganti pole 9", SP7:"Sisipan pole 7", SP9:"Sisipan pole 9", PH:"Pole Hilang"
+};
+var MATERIALS = [
+  ["matHelical","Helical"],["matStoping","Stoping"],["matKlemA","Klem A"],
+  ["matTies","Ties"],["matKlemBuaya","Klem Buaya"],["matWartel","Wartel"],
+  ["matSteelband","Steelband"],["matSS","SS"],["matTimbel","Timbel"]
+];
+var CABLE_GROUPS = [
+  {title:"Type Kabel",    prefix:"kabel",   word:"Kabel"},
+  {title:"Total Slack",   prefix:"slack",   word:"Slack"},
+  {title:"Total Closure", prefix:"closure", word:"Closure"}
+];
+var TEXT_FIELDS = ["date","area","ringId","customer","teamMember","spanName","distance","startTime","finishTime",
+  "coordAwal","coordAkhir","poleAwal","poleAkhir","pole7","pole9","crossing","remark","namaTtd"];
+MATERIALS.forEach(function(m){ TEXT_FIELDS.push(m[0]); });
+CABLE_GROUPS.forEach(function(g){ ["12","24","48","Lain"].forEach(function(s){ TEXT_FIELDS.push(g.prefix+s); }); });
+
+var DRAFT_KEY = "checklist-preventive-draft-v1";
+var rows = [];           /* [{pole:"", note:"", codes:["AL",...]}] */
+var resumeState = "";
+var sigDrawn = false;
+var saveTimer = null;
+
+function $(id){ return document.getElementById(id); }
+function val(id){ var el=$(id); return el ? el.value.trim() : ""; }
+function toast(msg){
+  var t=$("toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(t._h); t._h=setTimeout(function(){ t.classList.remove("show"); }, 3200);
+}
+
+/* ============ bangun field material & kabel ============ */
+(function buildFields(){
+  var mg=$("materialGrid");
+  MATERIALS.forEach(function(m){
+    var d=document.createElement("div"); d.className="field";
+    d.innerHTML='<label for="'+m[0]+'">'+m[1]+'</label><input type="number" id="'+m[0]+'" inputmode="numeric" min="0" placeholder="0">';
+    mg.appendChild(d);
+  });
+  var cg=$("cableGroups");
+  CABLE_GROUPS.forEach(function(g){
+    var h=document.createElement("div"); h.className="subhead"; h.textContent=g.title; cg.appendChild(h);
+    var grid=document.createElement("div"); grid.className="grid g4";
+    [["12",g.word+" 12C"],["24",g.word+" 24C"],["48",g.word+" 48C"]].forEach(function(s){
+      var d=document.createElement("div"); d.className="field";
+      d.innerHTML='<label for="'+g.prefix+s[0]+'">'+s[1]+'</label><input type="number" id="'+g.prefix+s[0]+'" inputmode="numeric" min="0" placeholder="0">';
+      grid.appendChild(d);
+    });
+    var d=document.createElement("div"); d.className="field";
+    d.innerHTML='<label for="'+g.prefix+'Lain">'+g.word+' ....C</label><input type="text" id="'+g.prefix+'Lain" placeholder="mis. 96C: 2" autocomplete="off">';
+    grid.appendChild(d);
+    cg.appendChild(grid);
+  });
+  var lg=$("legend");
+  /* urutan kolom seperti form asli: 4 kolom */
+  var colOrder=["AL","NA","NSB","NSS","CB","PC","CG","KN","PK","KC","PB","PL","PP","GP9","SP7","SP9","PH"];
+  /* tampilkan mengalir per baris mengikuti urutan kode */
+  colOrder.forEach(function(c){
+    var d=document.createElement("div");
+    d.innerHTML="<b>"+c+"</b> = "+MEANING[c];
+    lg.appendChild(d);
+  });
+})();
+
+/* ============ baris pole ============ */
+function blankRow(){ return {pole:"", note:"", coord:"", codes:[], slack:[]}; }
+/* Token slack di keterangan KML: ss12 / ss 12 / ss-12 / SS24C / slack 24 —
+   semuanya dinormalkan jadi "ss12"/"ss24"/"ss48" dan WAJIB tetap tertulis
+   di keterangan di bawah ID Pole (web, draft, PDF, teks WA). */
+function ssTokens(text){
+  var out=[], re=/\b(?:ss|slack)[\s\-_.]*(12|24|48)c?\b/gi, m;
+  while((m=re.exec(String(text||"")))!==null) out.push("ss"+m[1]);
+  return out;
+}
+function stripSsTokens(text){
+  return String(text||"").replace(/\b(?:ss|slack)[\s\-_.]*(12|24|48)c?\b/gi," ");
+}
+/* keterangan efektif pole: token ss dari KML (row.slack) selalu ada di depan,
+   walau teks keterangan diedit/draft lama tidak memuatnya */
+function effectiveNote(row){
+  var note=(row&&row.note)||"";
+  var have=ssTokens(note), missing=[];
+  ((row&&row.slack)||[]).forEach(function(tok){
+    var at=have.indexOf(tok);
+    if(at>=0) have.splice(at,1); else missing.push(tok);
+  });
+  return missing.concat(note.trim()?[note.trim()]:[]).join(" ");
+}
+function rowSlackTokens(row){
+  var toks=((row&&row.slack)||[]).slice();
+  ssTokens(row&&row.note).forEach(function(t){
+    var at=toks.indexOf(t);
+    if(at>=0) toks.splice(at,1); else toks.push(t);
+  });
+  return ((row&&row.slack)||[]).concat(toks.filter(function(t){
+    return ((row&&row.slack)||[]).indexOf(t)<0;
+  }));
+}
+function autoGrow(ta){
+  ta.style.height="auto";
+  ta.style.height=Math.max(ta.scrollHeight, ta.classList.contains("pole-id")?48:52)+"px";
+}
+function renderRows(){
+  var host=$("poleRows"); host.innerHTML="";
+  var growers=[];
+  rows.forEach(function(row, i){
+    if(row.note==null) row.note="";
+    if(!Array.isArray(row.slack)) row.slack=[];
+    row.note=effectiveNote(row);   /* ss12/ss24 dari KML selalu tertulis di keterangan */
+    var card=document.createElement("div"); card.className="pole-row";
+    var head=document.createElement("div"); head.className="pole-head";
+    head.innerHTML='<span class="spacer"></span>';
+    var cnt=document.createElement("span"); cnt.className="count";
+    cnt.textContent=row.codes.length? "✓ "+row.codes.length+" temuan" : "";
+    head.appendChild(cnt);
+    var del=document.createElement("button");
+    del.type="button"; del.className="del-btn"; del.textContent="×";
+    del.setAttribute("aria-label","Hapus baris "+(row.pole.trim()||"pole ini"));
+    del.addEventListener("click",function(){
+      var goneId=row.pole.trim();
+      rows.splice(i,1); if(!rows.length) rows.push(blankRow());
+      renderRows(); scheduleSave(); toast(goneId? goneId+" dihapus" : "Baris dihapus");
+    });
+    head.appendChild(del);
+    card.appendChild(head);
+
+    /* ID Pole tampil penuh (textarea membungkus teks panjang) + keterangan di bawahnya */
+    var fields=document.createElement("div"); fields.className="pole-fields";
+    var idField=document.createElement("div"); idField.className="field";
+    var idLab=document.createElement("label"); idLab.textContent="ID Pole";
+    idLab.htmlFor="poleId-"+i;
+    var inp=document.createElement("textarea");
+    inp.id="poleId-"+i; inp.className="pole-id"; inp.rows=1;
+    inp.placeholder="Tulis ID pole lengkap di sini";
+    inp.value=row.pole; inp.setAttribute("autocomplete","off");
+    inp.addEventListener("input",function(){
+      var clean=inp.value.replace(/\s*\n\s*/g," ");
+      if(clean!==inp.value) inp.value=clean;
+      row.pole=inp.value; autoGrow(inp); scheduleSave();
+    });
+    idField.appendChild(idLab); idField.appendChild(inp);
+    fields.appendChild(idField);
+
+    /* ss12/ss24 cukup tertulis sebagai teks biasa di kolom keterangan
+       di bawah ID Pole — tanpa blok/badge kuning, tanpa label tambahan.
+       Pole tanpa keterangan: kolomnya dibiarkan kosong. */
+    var noteField=document.createElement("div"); noteField.className="field";
+    var note=document.createElement("textarea");
+    note.id="poleNote-"+i; note.className="pole-note"; note.rows=2;
+    note.setAttribute("aria-label","Keterangan pole ini");
+    note.value=row.note||"";
+    note.addEventListener("input",function(){
+      row.note=note.value;
+      row.slack=ssTokens(note.value);   /* ss mengikuti keterangan yang tertulis */
+      autoGrow(note); scheduleSave();
+    });
+    noteField.appendChild(note);
+    fields.appendChild(noteField);
+    card.appendChild(fields);
+    growers.push(inp); growers.push(note);
+
+    CODE_GROUPS.forEach(function(g){
+      var grp=document.createElement("div"); grp.className="chip-group";
+      var lab=document.createElement("div"); lab.className="glabel"; lab.textContent=g.label; grp.appendChild(lab);
+      var chips=document.createElement("div"); chips.className="chips";
+      g.codes.forEach(function(code){
+        var b=document.createElement("button");
+        b.type="button"; b.className="chip";
+        b.innerHTML='<span class="tick" aria-hidden="true">✓ </span>'+code;
+        b.title=code+" = "+MEANING[code];
+        b.setAttribute("aria-pressed", row.codes.indexOf(code)>=0 ? "true":"false");
+        b.setAttribute("aria-label", code+" "+MEANING[code]+(row.pole.trim()? " — "+row.pole.trim() : ""));
+        b.addEventListener("click",function(){
+          var at=row.codes.indexOf(code);
+          if(at>=0) row.codes.splice(at,1); else row.codes.push(code);
+          b.setAttribute("aria-pressed", at>=0 ? "false":"true");
+          cnt.textContent=row.codes.length? "✓ "+row.codes.length+" temuan" : "";
+          updateSummary(); scheduleSave();
+        });
+        chips.appendChild(b);
+      });
+      grp.appendChild(chips); card.appendChild(grp);
+    });
+    host.appendChild(card);
+  });
+  growers.forEach(autoGrow);
+  updateSummary();
+}
+function codeCounts(){
+  var counts={};
+  rows.forEach(function(r){ r.codes.forEach(function(c){ counts[c]=(counts[c]||0)+1; }); });
+  return counts;
+}
+function updateSummary(){
+  var counts=codeCounts(), host=$("summaryCounts"); host.innerHTML="";
+  var any=false;
+  CODES.forEach(function(c){
+    if(counts[c]){ any=true;
+      var s=document.createElement("span"); s.className="sc";
+      s.textContent="✓ "+c+" × "+counts[c]; s.title=MEANING[c]; host.appendChild(s);
+    }
+  });
+  /* ss12/ss24/ss48 yang tertulis di keterangan bawah ID Pole ikut diringkas */
+  var ssCounts={};
+  rows.forEach(function(r){ rowSlackTokens(r).forEach(function(t){ ssCounts[t]=(ssCounts[t]||0)+1; }); });
+  ["ss12","ss24","ss48"].forEach(function(t){
+    if(ssCounts[t]){ any=true;
+      var s=document.createElement("span"); s.className="sc";
+      s.textContent=t+" × "+ssCounts[t]; s.title="Slack "+t.slice(2)+"C — tertulis di keterangan bawah ID Pole";
+      host.appendChild(s);
+    }
+  });
+  if(!any) host.innerHTML='<span class="none">Belum ada kode yang ditandai.</span>';
+  var tp=(parseInt(val("pole7"))||0)+(parseInt(val("pole9"))||0)+(parseInt(val("crossing"))||0);
+  $("totalPoleOut").textContent=tp;
+  updateSsWarn(ssCounts);
+}
+/* Draft lama (impor sebelum ss disimpan per pole) tidak punya keterangan
+   ss12/ss24, padahal Total Slack-nya terisi — beri peringatan + tombol
+   impor ulang langsung di halaman, jangan diam-diam kosong. */
+function updateSsWarn(ssCounts){
+  var warn=$("ssWarn"); if(!warn) return;
+  if(!ssCounts){
+    ssCounts={};
+    rows.forEach(function(r){ rowSlackTokens(r).forEach(function(t){ ssCounts[t]=(ssCounts[t]||0)+1; }); });
+  }
+  var hasSs=Object.keys(ssCounts).length>0;
+  var slackTotal=(parseInt(val("slack12"))||0)+(parseInt(val("slack24"))||0)+(parseInt(val("slack48"))||0);
+  var hasPoles=rows.some(function(r){ return r.pole&&r.pole.trim(); });
+  warn.classList.toggle("show", hasPoles && !hasSs && slackTotal>0);
+}
+$("addOne").addEventListener("click",function(){ rows.push(blankRow()); renderRows(); scheduleSave();
+  var cards=document.querySelectorAll(".pole-row"); var last=cards[cards.length-1];
+  if(last) last.scrollIntoView({behavior:"smooth",block:"center"}); });
+$("addTen").addEventListener("click",function(){ for(var i=0;i<10;i++) rows.push(blankRow()); renderRows(); scheduleSave();
+  toast("10 baris pole ditambahkan (total "+rows.length+")"); });
+
+/* ============ impor ID pole dari KML/KMZ ============ */
+var pendingImport=null;   /* {list:[{pole,note,coord,codes}], fileName:""} */
+/* ID pole saja (hasil impor sebelumnya) bukan isian manual — impor ulang
+   langsung jalan supaya centang dari keterangan KML masuk, tanpa konfirmasi. */
+function rowsHaveChecklist(){
+  return rows.some(function(r){
+    /* keterangan yang isinya cuma ss12/ss24/ss48 hasil impor bukan isian manual */
+    var manualNote=stripSsTokens(r.note).replace(/[\s,;&]+/g," ").trim();
+    return manualNote || (r.codes&&r.codes.length);
+  });
+}
+function importMatchesRows(list){
+  var cur=rows.filter(function(r){ return r.pole&&r.pole.trim(); });
+  if(cur.length!==list.length) return false;
+  return list.every(function(item,i){
+    return cur[i].pole.trim().toLowerCase()===item.pole.trim().toLowerCase();
+  });
+}
+/* Impor ulang file/span yang sama (sebagian besar ID pole sudah ada) langsung
+   digabung tanpa modal konfirmasi — centang & keterangan manual dipertahankan,
+   keterangan ss12/ss24 dari KML tetap masuk. Modal hanya untuk span lain. */
+function importOverlapsRows(list){
+  var have={};
+  rows.forEach(function(r){ if(r.pole&&r.pole.trim()) have[r.pole.trim().toLowerCase()]=1; });
+  var hit=list.filter(function(item){ return have[item.pole.trim().toLowerCase()]; }).length;
+  return hit>0 && hit>=Math.ceil(list.length/2);
+}
+/* KMZ = ZIP berisi doc.kml; bongkar tanpa library tambahan */
+function unzipKmzText(buf){
+  var view=new DataView(buf), bytes=new Uint8Array(buf);
+  var eocd=-1;
+  for(var i=bytes.length-22;i>=0 && i>=bytes.length-22-65536;i--){
+    if(view.getUint32(i,true)===0x06054b50){ eocd=i; break; }
+  }
+  if(eocd<0) return Promise.reject(new Error("zip"));
+  var count=view.getUint16(eocd+10,true), cd=view.getUint32(eocd+16,true);
+  var entries=[], p=cd;
+  for(var n=0;n<count && p+46<=bytes.length;n++){
+    if(view.getUint32(p,true)!==0x02014b50) break;
+    var method=view.getUint16(p+10,true);
+    var compSize=view.getUint32(p+20,true);
+    var nameLen=view.getUint16(p+28,true), extraLen=view.getUint16(p+30,true), commentLen=view.getUint16(p+32,true);
+    var localOff=view.getUint32(p+42,true);
+    var name=new TextDecoder().decode(bytes.subarray(p+46,p+46+nameLen));
+    entries.push({name:name,method:method,compSize:compSize,localOff:localOff});
+    p+=46+nameLen+extraLen+commentLen;
+  }
+  var kmls=entries.filter(function(e){ return /\.kml$/i.test(e.name); });
+  if(!kmls.length) return Promise.reject(new Error("nokml"));
+  var entry=kmls.filter(function(e){ return /(^|\/)doc\.kml$/i.test(e.name); })[0]||kmls[0];
+  var lo=entry.localOff;
+  if(view.getUint32(lo,true)!==0x04034b50) return Promise.reject(new Error("zip"));
+  var dataStart=lo+30+view.getUint16(lo+26,true)+view.getUint16(lo+28,true);
+  var comp=bytes.subarray(dataStart,dataStart+entry.compSize);
+  if(entry.method===0) return Promise.resolve(new TextDecoder().decode(comp));
+  if(entry.method===8 && window.DecompressionStream){
+    var stream=new Blob([comp]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return new Response(stream).text();
+  }
+  return Promise.reject(new Error("zipmethod"));
+}
+function readKmlText(file){
+  return file.arrayBuffer().then(function(buf){
+    var b=new Uint8Array(buf);
+    var isZip=b.length>4 && b[0]===0x50 && b[1]===0x4B && b[2]===0x03 && b[3]===0x04;
+    if(isZip || /\.kmz$/i.test(file.name)) return unzipKmzText(buf);
+    return new TextDecoder().decode(b);
+  });
+}
+/* Keterangan (description) KML, mis. "T7 c12 ss12 AL, KN, PK, NSB & PC (Done)":
+   ss12/ss24/ss48 = Slack 12C/24C/48C — dihitung ke Total Slack DAN tetap ditulis
+   di keterangan di bawah ID Pole; c12/c24/c48 = Closure, T7/T9 = Pole 7M/9M,
+   kode checklist (AL, KN, NSB, ...) langsung tercentang, sisa teks = keterangan pole. */
+function parseDescription(desc, totals){
+  var text=String(desc||"")
+    .replace(/<br\s*\/?>/gi," ").replace(/<[^>]*>/g," ")
+    .replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&").replace(/&lt;/gi,"<")
+    .replace(/&gt;/gi,">").replace(/&quot;/gi,'"').replace(/&#0?39;/g,"'");
+  var codes=[], slackNotes=[];
+  text=text.replace(/\(\s*done\s*\)/gi," ");
+  text=text.replace(/\b(?:ss|slack)[\s\-_.]*(12|24|48)c?\b/gi,function(m,n){
+    totals["slack"+n]++;
+    slackNotes.push("ss"+n);   /* ss12/ss24/ss48 tetap ditulis di keterangan bawah ID Pole */
+    return " ";
+  });
+  text=text.replace(/\b(?:c|closure)\s?(12|24|48)\b/gi,function(m,n){ totals["closure"+n]++; return " "; });
+  text=text.replace(/\bt\s?(7|9)\b/gi,function(m,n){ totals["pole"+n]++; return " "; });
+  text=text.replace(/\b(7|9)\s?m\b/gi,function(m,n){ totals["pole"+n]++; return " "; });
+  var codeRe=new RegExp("\\b("+CODES.slice().sort(function(a,b){return b.length-a.length;}).join("|")+")\\b","gi");
+  text=text.replace(codeRe,function(m){
+    var code=m.toUpperCase();
+    if(codes.indexOf(code)<0) codes.push(code);
+    return " ";
+  });
+  var rest=text.replace(/[\s,;&]+/g," ").replace(/^[\s,;&\-–—]+|[\s,;&\-–—]+$/g,"").trim();
+  var note=slackNotes.concat(rest?[rest]:[]).join(" ");
+  return {codes:codes, note:note, slack:slackNotes};
+}
+function parseKmlPoles(text){
+  var doc=new DOMParser().parseFromString(text,"text/xml");
+  if(!doc || doc.getElementsByTagName("parsererror").length) throw new Error("xml");
+  var marks=doc.getElementsByTagName("Placemark");
+  if(!marks.length) marks=doc.getElementsByTagNameNS("*","Placemark");
+  var out=[];
+  var totals={slack12:0,slack24:0,slack48:0,closure12:0,closure24:0,closure48:0,pole7:0,pole9:0};
+  for(var i=0;i<marks.length;i++){
+    var pm=marks[i], name="", desc="", hasPoint=false, hasLineOrArea=false, coord="";
+    for(var j=0;j<pm.children.length;j++){
+      var ch=pm.children[j], tag=(ch.localName||ch.tagName||"").toLowerCase();
+      if(tag==="name") name=ch.textContent.replace(/\s+/g," ").trim();
+      else if(tag==="description") desc=ch.textContent||"";
+      else if(tag==="extendeddata"){
+        /* sebagian aplikasi menyimpan keterangan di ExtendedData, bukan description */
+        var vals=ch.getElementsByTagName("value");
+        for(var v=0;v<vals.length;v++) desc+=" "+(vals[v].textContent||"");
+        var simples=ch.getElementsByTagName("SimpleData");
+        for(var s2=0;s2<simples.length;s2++) desc+=" "+(simples[s2].textContent||"");
+      }
+      else if(tag==="point") hasPoint=true;
+      else if(tag==="linestring"||tag==="polygon"||tag==="linearring") hasLineOrArea=true;
+      else if(tag==="multigeometry"){
+        if(ch.getElementsByTagName("Point").length) hasPoint=true;
+        if(ch.getElementsByTagName("LineString").length||ch.getElementsByTagName("Polygon").length) hasLineOrArea=true;
+      }
+    }
+    if(!name) continue;                    /* placemark tanpa nama (mis. jalur) dilewati */
+    if(hasLineOrArea && !hasPoint) continue; /* garis/area bukan pole */
+    var pts=pm.getElementsByTagName("Point");
+    if(pts.length){
+      var cs=pts[0].getElementsByTagName("coordinates");
+      if(cs.length){
+        var first=cs[0].textContent.trim().split(/\s+/)[0].split(",");
+        var lng=parseFloat(first[0]), lat=parseFloat(first[1]);
+        if(isFinite(lat)&&isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180)
+          coord=lat.toFixed(6)+", "+lng.toFixed(6);
+      }
+    }
+    var parsed=parseDescription(desc,totals);
+    /* ss12/ss24 yang tertulis di nama pole juga masuk keterangan bawah ID Pole
+       (tidak dihitung dobel kalau sudah ada di description) */
+    ssTokens(name).forEach(function(tok){
+      if(parsed.slack.indexOf(tok)<0){
+        parsed.slack.push(tok);
+        totals["slack"+tok.slice(2)]++;
+      }
+    });
+    parsed.note=effectiveNote({note:parsed.note, slack:parsed.slack});
+    /* coord hanya dipakai untuk tikor awal/akhir, tidak ditampilkan per pole */
+    out.push({pole:name, note:parsed.note, coord:coord, codes:parsed.codes, slack:parsed.slack});
+  }
+  return {list:out, totals:totals};
+}
+function applyImport(list,totals,fileName,merge){
+  var checkedFromKml=list.reduce(function(s,r){ return s+r.codes.length; },0);
+  if(merge){
+    /* file yang sama diimpor ulang: centang KML digabung, centang/keterangan
+       manual yang sudah ada tidak hilang */
+    var byId={};
+    rows.forEach(function(r){
+      if(r.pole&&r.pole.trim()) byId[r.pole.trim().toLowerCase()]=r;
+    });
+    list.forEach(function(item){
+      var old=byId[item.pole.trim().toLowerCase()];
+      if(!old) return;
+      (old.codes||[]).forEach(function(c){
+        if(item.codes.indexOf(c)<0) item.codes.push(c);
+      });
+      /* keterangan manual dipertahankan, tapi ss12/ss24/ss48 dari KML
+         tetap harus tertulis di keterangan bawah ID Pole */
+      var oldRest=stripSsTokens(old.note).replace(/[\s,;&]+/g," ").trim();
+      var itemRest=stripSsTokens(item.note).replace(/[\s,;&]+/g," ").trim();
+      var rest=(oldRest&&oldRest!==itemRest)? oldRest : itemRest;
+      item.note=item.slack.concat(rest?[rest]:[]).join(" ");
+    });
+  }
+  rows=list;
+  var first=list[0], last=list[list.length-1];
+  /* Pole ID & tikor awal/akhir dari placemark pertama & terakhir */
+  $("poleAwal").value=first.pole;
+  $("poleAkhir").value=last.pole;
+  if(first.coord) $("coordAwal").value=first.coord;
+  if(last.coord) $("coordAkhir").value=last.coord;
+  /* total otomatis dari keterangan KML; grup yang tidak disebut di file tidak diubah */
+  function fillGroup(ids){
+    if(!ids.some(function(id){ return totals[id]>0; })) return;
+    ids.forEach(function(id){ $(id).value=totals[id]>0? totals[id] : ""; });
+  }
+  fillGroup(["slack12","slack24","slack48"]);
+  fillGroup(["closure12","closure24","closure48"]);
+  fillGroup(["pole7","pole9"]);
+  renderRows(); updateSummary(); scheduleSave();
+  var checked=checkedFromKml;
+  var parts=[];
+  ["slack12","slack24","slack48"].forEach(function(id){
+    if(totals[id]) parts.push("Slack "+id.slice(5)+"C ×"+totals[id]);
+  });
+  ["closure12","closure24","closure48"].forEach(function(id){
+    if(totals[id]) parts.push("Closure "+id.slice(7)+"C ×"+totals[id]);
+  });
+  if(totals.pole7) parts.push("Pole 7M ×"+totals.pole7);
+  if(totals.pole9) parts.push("Pole 9M ×"+totals.pole9);
+  var ssPoles=list.filter(function(r){ return r.slack&&r.slack.length; }).length;
+  var status="✓ "+list.length+" pole terimpor dari "+fileName+
+             " ("+first.pole+" → "+last.pole+")"+
+             (checked? " — "+checked+" kode tercentang otomatis" : "")+
+             (parts.length? "; "+parts.join(", ") : "")+
+             (ssPoles? "; keterangan ss12/ss24 tertulis di bawah ID Pole pada "+ssPoles+" pole." : ".");
+  var st=$("importStatus"); st.textContent=status; st.classList.add("show");
+  toast("✓ "+list.length+" ID Pole terimpor dari "+fileName);
+  var firstCard=document.querySelector(".pole-row");
+  if(firstCard) firstCard.scrollIntoView({behavior:"smooth",block:"start"});
+}
+$("btnImportKml").addEventListener("click",function(){ $("kmlFile").click(); });
+$("btnReimportKml").addEventListener("click",function(){ $("kmlFile").click(); });
+$("kmlFile").addEventListener("change",function(){
+  var file=this.files && this.files[0];
+  this.value="";   /* supaya file yang sama bisa dipilih lagi */
+  if(!file) return;
+  var btn=$("btnImportKml");
+  btn.disabled=true; btn.textContent="Membaca file…";
+  readKmlText(file).then(function(text){
+    var parsed=parseKmlPoles(text), list=parsed.list;
+    if(!list.length){
+      toast("Tidak ada ID Pole di file itu — placemark-nya tidak bernama");
+      return;
+    }
+    if(importMatchesRows(list) || importOverlapsRows(list)){
+      applyImport(list,parsed.totals,file.name,true);
+    }else if(rowsHaveChecklist()){
+      pendingImport={list:list,totals:parsed.totals,fileName:file.name};
+      $("importModalText").textContent=
+        "File "+file.name+" berisi "+list.length+" pole ("+list[0].pole+" → "+list[list.length-1].pole+"). "+
+        "Baris pole saat ini sudah ada isian checklist-nya — impor akan mengganti semua baris, dan centang/keterangan yang sudah diisi akan hilang.";
+      $("importModal").classList.add("open");
+    }else{
+      applyImport(list,parsed.totals,file.name);
+    }
+  }).catch(function(){
+    toast("File gagal dibaca — pastikan file .kml/.kmz yang benar");
+  }).then(function(){
+    btn.disabled=false; btn.textContent="Impor ID Pole dari KML/KMZ";
+  });
+});
+$("importCancel").addEventListener("click",function(){
+  pendingImport=null; $("importModal").classList.remove("open");
+});
+$("importModal").addEventListener("click",function(e){
+  if(e.target===this){ pendingImport=null; this.classList.remove("open"); }
+});
+$("importConfirm").addEventListener("click",function(){
+  $("importModal").classList.remove("open");
+  if(pendingImport){ applyImport(pendingImport.list,pendingImport.totals,pendingImport.fileName); pendingImport=null; }
+});
+
+/* ============ tanda tangan ============ */
+var sig=$("sigCanvas"), sctx=sig.getContext("2d");
+function sigSetup(){
+  sctx.lineWidth=4.5; sctx.lineCap="round"; sctx.lineJoin="round"; sctx.strokeStyle="#12212e";
+}
+sigSetup();
+var drawing=false, lastPt=null;
+function sigPoint(e){
+  var r=sig.getBoundingClientRect();
+  return { x:(e.clientX-r.left)*sig.width/r.width, y:(e.clientY-r.top)*sig.height/r.height };
+}
+sig.addEventListener("pointerdown",function(e){
+  e.preventDefault(); sig.setPointerCapture(e.pointerId);
+  drawing=true; lastPt=sigPoint(e);
+  sctx.beginPath(); sctx.moveTo(lastPt.x,lastPt.y); sctx.lineTo(lastPt.x+0.1,lastPt.y+0.1); sctx.stroke();
+  sigDrawn=true;
+});
+sig.addEventListener("pointermove",function(e){
+  if(!drawing) return; e.preventDefault();
+  var p=sigPoint(e);
+  sctx.beginPath(); sctx.moveTo(lastPt.x,lastPt.y); sctx.lineTo(p.x,p.y); sctx.stroke();
+  lastPt=p;
+});
+function sigEnd(){ if(drawing){ drawing=false; scheduleSave(); } }
+sig.addEventListener("pointerup",sigEnd);
+sig.addEventListener("pointercancel",sigEnd);
+$("clearSig").addEventListener("click",function(){
+  sctx.clearRect(0,0,sig.width,sig.height); sigDrawn=false; scheduleSave(); toast("Tanda tangan dihapus");
+});
+
+/* ============ jam sekarang ============ */
+document.querySelectorAll("[data-now]").forEach(function(b){
+  b.addEventListener("click",function(){
+    var d=new Date();
+    $(b.getAttribute("data-now")).value=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+    scheduleSave();
+  });
+});
+
+/* ============ draft otomatis ============ */
+function collectDraft(){
+  var d={fields:{},rows:rows,resume:resumeValue(),sig:sigDrawn?sig.toDataURL("image/png"):"",savedAt:Date.now()};
+  TEXT_FIELDS.forEach(function(id){ d.fields[id]=val(id); });
+  return d;
+}
+function scheduleSave(){
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(function(){
+    try{
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(collectDraft()));
+      var t=new Date();
+      $("draftStatus").innerHTML="Draft tersimpan otomatis pukul <b>"+
+        String(t.getHours()).padStart(2,"0")+":"+String(t.getMinutes()).padStart(2,"0")+
+        "</b> di HP ini — aman kalau halaman tertutup.";
+    }catch(e){ /* penyimpanan penuh / tidak tersedia */ }
+  },400);
+}
+function resumeValue(){ return resumeState; }
+function setResume(v){
+  resumeState=v||"";
+  document.querySelectorAll("[data-resume]").forEach(function(b){
+    var on=b.getAttribute("data-resume")===resumeState;
+    b.setAttribute("aria-checked", on?"true":"false");
+    b.innerHTML=(on?"✓":"☐")+"&nbsp; "+b.getAttribute("data-resume");
+  });
+}
+document.querySelectorAll("[data-resume]").forEach(function(b){
+  b.addEventListener("click",function(){
+    setResume(resumeState===b.getAttribute("data-resume") ? "" : b.getAttribute("data-resume"));
+    scheduleSave();
+  });
+});
+function loadDraft(){
+  var raw=null;
+  try{ raw=localStorage.getItem(DRAFT_KEY); }catch(e){}
+  if(!raw) return false;
+  try{
+    var d=JSON.parse(raw);
+    TEXT_FIELDS.forEach(function(id){ if(d.fields && d.fields[id]!=null && $(id)) $(id).value=d.fields[id]; });
+    if(Array.isArray(d.rows) && d.rows.length) rows=d.rows.map(function(r){
+      var row={pole:r.pole||"", note:r.note||r.keterangan||"", coord:r.coord||"",
+              slack:Array.isArray(r.slack)?r.slack.filter(function(t){return /^ss(12|24|48)$/.test(t);}):ssTokens(r.note||r.keterangan||""),
+              codes:Array.isArray(r.codes)?r.codes.filter(function(c){return CODES.indexOf(c)>=0;}):[]};
+      row.note=effectiveNote(row);   /* ss12/ss24 tetap tertulis di bawah ID Pole */
+      return row;
+    });
+    if(d.resume) setResume(d.resume);
+    if(d.sig){
+      var img=new Image();
+      img.onload=function(){ sctx.drawImage(img,0,0,sig.width,sig.height); sigDrawn=true; };
+      img.src=d.sig;
+    }
+    return true;
+  }catch(e){ return false; }
+}
+document.addEventListener("input",function(e){
+  if(e.target.closest && e.target.closest(".pole-row")) return; /* sudah ditangani per baris */
+  updateSummary(); scheduleSave();
+});
+document.addEventListener("change",function(){ updateSummary(); scheduleSave(); });
+
+/* ============ init ============ */
+(function init(){
+  var hadDraft=loadDraft();
+  if(!rows.length){ for(var i=0;i<10;i++) rows.push(blankRow()); }
+  if(!val("date")){
+    var d=new Date();
+    $("date").value=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  }
+  renderRows(); updateSummary();
+  if($("ssWarn") && $("ssWarn").classList.contains("show"))
+    toast("Keterangan ss12/ss24 belum ada di draft ini — impor ulang KML-nya di bagian 5");
+  else if(hadDraft) toast("Draft sebelumnya dimuat — lanjutkan isian");
+})();
+
+/* ================================================================
+   PDF A4 — layout meniru form asli iFORTE/RPS
+   ================================================================ */
+var MONTHS=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+function prettyDate(iso){
+  if(!iso) return "";
+  var p=iso.split("-"); if(p.length!==3) return iso;
+  return parseInt(p[2],10)+" "+MONTHS[parseInt(p[1],10)-1]+" "+p[0];
+}
+/* logo asli potongan dari PDF form (assets/), dimuat untuk header PDF */
+var logoData={iforte:"",rps:""};
+var logoPromise=null;
+function fetchLogo(url,key){
+  return fetch(url).then(function(r){
+    if(!r.ok) throw new Error("logo");
+    return r.blob();
+  }).then(function(blob){
+    return new Promise(function(resolve){
+      var fr=new FileReader();
+      fr.onload=function(){ logoData[key]=fr.result; resolve(); };
+      fr.onerror=function(){ resolve(); };
+      fr.readAsDataURL(blob);
+    });
+  }).catch(function(){ /* PDF tetap jalan dengan teks cadangan */ });
+}
+function ensureLogos(){
+  if(!logoPromise) logoPromise=Promise.all([
+    fetchLogo("assets/logo-iforte.png","iforte"),
+    fetchLogo("assets/logo-rps.png","rps")
+  ]);
+  return logoPromise;
+}
+ensureLogos();
+
+function usedRows(){
+  var last=-1;
+  rows.forEach(function(r,i){ if(r.pole.trim()||effectiveNote(r)||r.codes.length) last=i; });
+  var n=Math.max(last+1, 20);            /* minimal tampil 20 baris seperti form kosong */
+  var out=[];
+  for(var i=0;i<n;i++) out.push(rows[i]||blankRow());
+  return out;
+}
+function pdfFilename(){
+  /* Nama file PDF mengikuti Span Name, mis. span "Wergonayan_KBM_MT to
+     Bonorowo_TB" -> "Wergonayan_KBM_MT to Bonorowo_TB.pdf".
+     Hanya karakter yang tidak aman untuk nama file yang dibersihkan. */
+  var span=val("spanName")
+    .replace(/[\\\/:*?"<>|\u0000-\u001f]+/g,"-")
+    .replace(/\s+/g," ")
+    .replace(/\.pdf$/i,"")
+    .replace(/^[\s.\-]+|[\s.\-]+$/g,"");
+  if(span) return span+".pdf";
+  var base=(val("ringId")||"Preventive").replace(/[^A-Za-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
+  return "Checklist-Preventive_"+(base||"Preventive")+"_"+(val("date")||"tanpa-tanggal")+".pdf";
+}
+
+function buildPDF(){
+  if(!window.jspdf || !window.jspdf.jsPDF) throw new Error("lib");
+  var doc=new window.jspdf.jsPDF({unit:"mm",format:"a4",orientation:"portrait"});
+  var L=8, R=202, W=R-L;                 /* margin 8mm */
+  doc.setLineWidth(0.25); doc.setDrawColor(30,30,30);
+
+  function fit(text,maxW,size,style){
+    doc.setFont("helvetica",style||"normal"); doc.setFontSize(size);
+    text=String(text==null?"":text);
+    if(doc.getTextWidth(text)<=maxW) return text;
+    while(text.length>1 && doc.getTextWidth(text+"…")>maxW) text=text.slice(0,-1);
+    return text+"…";
+  }
+  function cell(x,y,w,h){ doc.rect(x,y,w,h); }
+  function labelVal(x,y,w,h,label,value,opts){
+    opts=opts||{};
+    cell(x,y,w,h);
+    doc.setFont("helvetica","bold"); doc.setFontSize(opts.size||8);
+    doc.setTextColor(20,20,20);
+    doc.text(label, x+1.6, y+h/2+1.15);
+    var lw=doc.getTextWidth(label)+3.4;
+    doc.setFont("helvetica", opts.boldVal?"bold":"normal");
+    doc.setFontSize(opts.valSize||8.5);
+    doc.text(fit(value, w-lw-2, opts.valSize||8.5, opts.boldVal?"bold":"normal"), x+lw, y+h/2+1.15);
+  }
+  function labelCell(x,y,w,h,label){
+    cell(x,y,w,h);
+    doc.setFont("helvetica","bold"); doc.setFontSize(8); doc.setTextColor(20,20,20);
+    doc.text(label, x+1.6, y+h/2+1.15);
+  }
+  function valueCell(x,y,w,h,value,size){
+    cell(x,y,w,h);
+    doc.setFont("helvetica","normal"); doc.setFontSize(size||8.5); doc.setTextColor(10,10,10);
+    doc.text(fit(value,w-3.2,size||8.5), x+1.6, y+h/2+1.15);
+  }
+
+  /* tanda centang digambar garis (font standar PDF tidak punya glyph ✓) */
+  function drawCheck(cx,cy,s){
+    doc.setDrawColor(18,140,74); doc.setLineWidth(Math.max(0.38,s*0.16));
+    if(doc.setLineCap) doc.setLineCap("round");
+    doc.line(cx-0.40*s, cy+0.02*s, cx-0.13*s, cy+0.32*s);
+    doc.line(cx-0.13*s, cy+0.32*s, cx+0.42*s, cy-0.34*s);
+    doc.setDrawColor(30,30,30); doc.setLineWidth(0.25);
+  }
+
+  /* ---- ukur baris: ID pole + keterangan tampil PENUH (dibungkus, tidak dipotong) ---- */
+  var halfW=W/2, poleW=31, codeW=(halfW-poleW)/CODES.length;
+  var data=usedRows();
+  var measured=data.map(function(row,idx){
+    var idTxt=row.pole.trim(), noteTxt=effectiveNote(row);   /* ss12/ss24 ikut di bawah ID pole di PDF */
+    var idSize=idTxt.length>56?6:7, idLH=idSize>6?2.7:2.35;
+    doc.setFont("helvetica","bold"); doc.setFontSize(idSize);
+    var idLines=idTxt?doc.splitTextToSize(idTxt,poleW-3):["—"];
+    var noteSize=noteTxt.length>450?4.8:(noteTxt.length>220?5.2:6);
+    var noteLH=noteSize>=6?2.4:(noteSize>5?2.1:1.95);
+    doc.setFont("helvetica","normal"); doc.setFontSize(noteSize);
+    var noteLines=noteTxt?doc.splitTextToSize(noteTxt,poleW-3):[];
+    var h=1.0+idLines.length*idLH+1.1+Math.max(noteLines.length,1)*noteLH+1.3;
+    return {row:row, idx:idx, idLines:idLines, noteLines:noteLines,
+            idSize:idSize, idLH:idLH, noteSize:noteSize, noteLH:noteLH,
+            hasId:!!idTxt, hasNote:!!noteTxt, h:Math.max(h,9.8)};
+  });
+  /* bagi ke halaman: 2 kolom seimbang, sisakan ruang Remark di halaman terakhir */
+  function bestSplit(slice){
+    var n=slice.length, prefix=[0], i;
+    for(i=0;i<n;i++) prefix.push(prefix[i]+slice[i].h);
+    var best={split:Math.ceil(n/2), height:Math.max(prefix[Math.ceil(n/2)],prefix[n]-prefix[Math.ceil(n/2)])};
+    for(i=1;i<n;i++){
+      var hh=Math.max(prefix[i],prefix[n]-prefix[i]);
+      if(hh<best.height-0.01) best={split:i,height:hh};
+    }
+    if(n===1) best={split:1,height:slice[0].h};
+    return best;
+  }
+  var pages=[], pos=0;
+  while(pos<measured.length){
+    var cap=pages.length===0?150:223;   /* tinggi kolom tersedia (mm) */
+    var take=1, best=bestSplit(measured.slice(pos,pos+1));
+    for(var k=2; pos+k<=measured.length; k++){
+      var cand=bestSplit(measured.slice(pos,pos+k));
+      if(cand.height<=cap){ take=k; best=cand; }
+    }
+    pages.push({items:measured.slice(pos,pos+take), split:best.split, height:best.height});
+    pos+=take;
+  }
+  if(!pages.length) pages=[{items:[],split:0,height:0}];
+
+  pages.forEach(function(page, pageIdx){
+    if(pageIdx>0) doc.addPage();
+    var y=8, first=(pageIdx===0), last=(pageIdx===pages.length-1);
+
+    /* ---- header: logo asli dari PDF form ---- */
+    cell(L,y,34,11);
+    if(logoData.iforte){
+      try{ doc.addImage(logoData.iforte,"PNG",L+1,y+0.7,32,32*70/234); }catch(e){}
+    }else{
+      doc.setFillColor(0,0,0); doc.rect(L,y,34,11,"F");
+      doc.setTextColor(246,197,0); doc.setFont("helvetica","bolditalic"); doc.setFontSize(15);
+      doc.text("iFORTE", L+17, y+7.6, {align:"center"});
+    }
+    cell(L+34,y,W-34-28,11);
+    doc.setTextColor(15,15,15); doc.setFont("helvetica","bold"); doc.setFontSize(15.5);
+    doc.text(first?"Checklist Form Preventive Activity":"Checklist Preventive Activity (lanjutan)",
+             L+34+(W-62)/2, y+7.4, {align:"center"});
+    cell(R-28,y,28,11);
+    if(logoData.rps){
+      try{ doc.addImage(logoData.rps,"PNG",R-27,y+0.9,26,26*69/191); }catch(e){}
+    }else{
+      doc.setTextColor(20,112,196); doc.setFont("helvetica","bolditalic"); doc.setFontSize(16);
+      doc.text("RPS", R-14, y+7.2, {align:"center"});
+    }
+    y+=11;
+
+    if(first){
+      /* ---- blok info + tanda tangan ---- */
+      var sigX=132, sigW=R-sigX, rh=6;
+      labelCell(L,y,22,rh,"Date");            valueCell(L+22,y,42,rh,prettyDate(val("date")));
+      labelVal(L+64,y,sigX-(L+64),rh,"Area :",val("area"));
+      labelCell(L,y+rh,22,rh,"Ring ID");      valueCell(L+22,y+rh,42,rh,val("ringId"));
+      labelVal(L+64,y+rh,sigX-(L+64),rh,"Customer :",val("customer"));
+      labelCell(L,y+2*rh,22,rh,"Team Member"); valueCell(L+22,y+2*rh,sigX-(L+22),rh,val("teamMember"));
+      labelCell(L,y+3*rh,22,rh,"Span Name");   valueCell(L+22,y+3*rh,sigX-(L+22),rh,val("spanName"),9);
+      /* kotak tanda tangan */
+      cell(sigX,y,sigW,4*rh);
+      doc.setFont("helvetica","normal"); doc.setFontSize(6.5); doc.setTextColor(150,150,150);
+      doc.text("Tanda Tangan", sigX+2, y+4);
+      if(sigDrawn){
+        try{ doc.addImage(sig.toDataURL("image/png"),"PNG",sigX+3,y+2.5,sigW-6,4*rh-8); }catch(e){}
+      }
+      if(val("namaTtd")){
+        doc.setFont("helvetica","bold"); doc.setFontSize(7.5); doc.setTextColor(20,20,20);
+        doc.text(fit(val("namaTtd"),sigW-4,7.5,"bold"), sigX+sigW/2, y+4*rh-1.6, {align:"center"});
+      }
+      y+=4*rh;
+
+      /* ---- distance ---- */
+      labelCell(L,y,22,rh,"Distance");
+      var dist=val("distance")? val("distance")+" M" : "M";
+      labelVal(L+22,y,58,rh,"",dist,{boldVal:true}); /* nilai rata kiri di sel */
+      doc.setFont("helvetica","bold"); doc.setFontSize(8.5);
+      labelVal(L+80,y,57,rh,"Start :", val("startTime")?val("startTime")+" WIB":"WIB");
+      labelVal(L+137,y,R-(L+137),rh,"Finish :", val("finishTime")?val("finishTime")+" WIB":"WIB");
+      y+=rh;
+
+      /* ---- material ---- */
+      labelCell(L,y,22,7,"Material");
+      var mx=L+22, avail=R-mx;
+      var widths=[0.105,0.105,0.10,0.105,0.135,0.10,0.135,0.075,0.14];
+      MATERIALS.forEach(function(m,i){
+        var w=avail*widths[i];
+        labelVal(mx,y,w,7,m[1]+" :",val(m[0]),{size:7,valSize:8,boldVal:true});
+        mx+=w;
+      });
+      y+=7;
+
+      /* ---- coordinate / pole id ---- */
+      labelCell(L,y,22,rh,"Coordinate");
+      labelVal(L+22,y,86,rh,"Awal :",val("coordAwal"),{valSize:8});
+      labelVal(L+108,y,R-(L+108),rh,"Akhir :",val("coordAkhir"),{valSize:8});
+      y+=rh;
+      labelCell(L,y,22,rh,"Pole ID");
+      labelVal(L+22,y,86,rh,"Awal :",val("poleAwal"));
+      labelVal(L+108,y,R-(L+108),rh,"Akhir :",val("poleAkhir"));
+      y+=rh;
+
+      /* ---- total pole ---- */
+      labelCell(L,y,22,rh,"Total Pole");
+      labelVal(L+22,y,64,rh,"Pole 7M :",val("pole7"),{boldVal:true});
+      labelVal(L+86,y,56,rh,"Pole 9M :",val("pole9"),{boldVal:true});
+      labelVal(L+142,y,R-(L+142),rh,"Crossing :",val("crossing"),{boldVal:true});
+      y+=rh;
+
+      /* ---- kabel / slack / closure ---- */
+      CABLE_GROUPS.forEach(function(g){
+        labelCell(L,y,22,rh,g.title);
+        labelVal(L+22,y,44,rh,g.word+" 12C :",val(g.prefix+"12"),{boldVal:true});
+        labelVal(L+66,y,44,rh,g.word+" 24C :",val(g.prefix+"24"),{boldVal:true});
+        labelVal(L+110,y,44,rh,g.word+" 48C :",val(g.prefix+"48"),{boldVal:true});
+        labelVal(L+154,y,R-(L+154),rh,g.word+" ....C :",val(g.prefix+"Lain"),{boldVal:true,valSize:8});
+        y+=rh;
+      });
+    }
+
+    /* ---- grid checklist: ID pole penuh + keterangan di bawahnya, kode dicentang ---- */
+    var legendH=17;
+    var gridH=page.height;
+    for(var side=0; side<2; side++){
+      var gx=L+side*halfW;
+      var colItems=side===0?page.items.slice(0,page.split):page.items.slice(page.split);
+      var gy=y;
+      colItems.forEach(function(m){
+        var row=m.row, rowH=m.h;
+        if(m.idx%2===1){ doc.setFillColor(246,248,250); doc.rect(gx,gy,halfW,rowH,"F"); }
+        doc.setDrawColor(120,120,120); doc.setLineWidth(0.18);
+        doc.rect(gx,gy,halfW,rowH);
+        doc.line(gx+poleW,gy,gx+poleW,gy+rowH);
+        for(var c=1;c<CODES.length;c++){
+          var cx=gx+poleW+c*codeW;
+          doc.line(cx,gy,cx,gy+rowH);
+        }
+        /* langsung ID Pole (penuh, dibungkus) — tanpa nomor urut */
+        doc.setFont("helvetica","bold"); doc.setFontSize(m.idSize);
+        if(m.hasId) doc.setTextColor(12,12,12); else doc.setTextColor(175,175,175);
+        var ty=gy+1.0+m.idLH-0.55;
+        m.idLines.forEach(function(ln){ doc.text(ln,gx+1.5,ty); ty+=m.idLH; });
+        /* garis pemisah, lalu keterangan di bawah ID pole */
+        var divY=gy+1.0+m.idLines.length*m.idLH+0.55;
+        doc.setDrawColor(205,212,218); doc.setLineWidth(0.15);
+        doc.line(gx+1.2,divY,gx+poleW-1.2,divY);
+        if(m.hasNote){
+          /* keterangan (termasuk ss12/ss24) teks biasa, tanpa blok kuning */
+          doc.setFont("helvetica","normal");
+          doc.setFontSize(m.noteSize); doc.setTextColor(20,30,40);
+          var ny=divY+m.noteLH-0.35;
+          m.noteLines.forEach(function(ln){ doc.text(ln,gx+1.5,ny); ny+=m.noteLH; });
+        }
+        /* pole tanpa keterangan: area di bawah ID pole dibiarkan kosong,
+           tanpa tulisan "keterangan" apa pun */
+        /* kode: terpilih = centang hijau di atas kode, tanpa lingkaran */
+        CODES.forEach(function(code,ci2){
+          var cx2=gx+poleW+ci2*codeW, cy2=gy+rowH/2;
+          var sel=row.codes.indexOf(code)>=0;
+          if(sel){
+            doc.setFillColor(227,244,232); doc.rect(cx2,gy,codeW,rowH,"F");
+            doc.setDrawColor(120,120,120); doc.setLineWidth(0.18);
+            doc.rect(cx2,gy,codeW,rowH);
+            drawCheck(cx2+codeW/2, cy2-1.55, 2.6);
+            doc.setFont("helvetica","bold"); doc.setTextColor(11,92,46);
+            doc.setFontSize(code.length>2?4.7:5.3);
+            doc.text(code, cx2+codeW/2, cy2+2.35, {align:"center"});
+          }else{
+            doc.setFont("helvetica","normal"); doc.setTextColor(80,80,80);
+            doc.setFontSize(code.length>2?4.7:5.3);
+            doc.text(code, cx2+codeW/2, cy2+0.85, {align:"center"});
+          }
+        });
+        gy+=rowH;
+      });
+      /* lengkapi bingkai kolom bila kolom ini lebih pendek */
+      if(gy<y+gridH){
+        doc.setDrawColor(120,120,120); doc.setLineWidth(0.18);
+        doc.rect(gx,gy,halfW,(y+gridH)-gy);
+      }
+    }
+    doc.setDrawColor(30,30,30); doc.setLineWidth(0.25);
+    y+=gridH;
+
+    /* ---- remark + resume ---- */
+    if(last){
+      var remarkH=(297-8-legendH)-y;
+      var headH=6;
+      labelCell(L,y,120,headH,"Remark");
+      cell(L+120,y,W-120,headH);
+      doc.setFont("helvetica","bold"); doc.setFontSize(8.5); doc.setTextColor(20,20,20);
+      doc.text("Resume", L+123, y+headH/2+1.2);
+      var res=resumeValue();
+      [["Closed",L+148],["Open",L+176]].forEach(function(it){
+        doc.setLineWidth(0.3); doc.rect(it[1],y+1.5,3.2,3.2);
+        if(res===it[0]) drawCheck(it[1]+1.6, y+3.1, 3.4);
+        doc.setFont("helvetica",res===it[0]?"bold":"normal"); doc.setFontSize(8.5);
+        doc.text(it[0], it[1]+4.6, y+headH/2+1.2);
+      });
+      cell(L,y+headH,W,remarkH-headH);
+      doc.setFont("helvetica","normal"); doc.setFontSize(9); doc.setTextColor(15,15,15);
+      var lines=doc.splitTextToSize(val("remark"), W-6);
+      var maxLines=Math.floor((remarkH-headH-4)/4.4);
+      doc.text(lines.slice(0,maxLines), L+3, y+headH+5.2);
+      y+=remarkH;
+    }else{
+      doc.setFont("helvetica","italic"); doc.setFontSize(7.5); doc.setTextColor(110,110,110);
+      doc.text("— lanjutan di halaman berikutnya —", L+W/2, y+5, {align:"center"});
+      y+=8;
+    }
+
+    /* ---- keterangan kode ---- */
+    var ly=297-8-legendH+4.5;
+    var legendCols=[
+      ["AL","NA","NSB","NSS"],["CB","PC","CG","KN"],["PK","KC","PB","PL"],["PP","GP9","SP7 / SP9","PH"]
+    ];
+    var legendText={
+      AL:"Aksesoris lepas",NA:"No aksesoris",NSB:"No steel band",NSS:"No slack support",
+      CB:"Closure botol",PC:"Perapihan Closure",CG:"Closure gantung",KN:"Kabel Ngondoy atau Jatuh",
+      PK:"Perapian Kabel",KC:"Kabel Cacat",PB:"Pole bengkok",PL:"Pole Miring",
+      PP:"Pemindahan pole",GP9:"Ganti pole 9","SP7 / SP9":"Sisipan pole",PH:"Pole Hilang"
+    };
+    legendCols.forEach(function(col,ci3){
+      var lx=L+ci3*(W/4);
+      col.forEach(function(code,ri){
+        doc.setFont("helvetica","normal"); doc.setFontSize(7.2); doc.setTextColor(40,40,40);
+        doc.text(code+" = "+legendText[code], lx, ly+ri*3.6);
+      });
+    });
+    if(pages.length>1){
+      doc.setFontSize(7); doc.setTextColor(140,140,140);
+      doc.text("Halaman "+(pageIdx+1)+" dari "+pages.length, R, 294.5, {align:"right"});
+    }
+  });
+
+  return doc;
+}
+
+function summaryText(){
+  var lines=[];
+  lines.push("*CHECKLIST PREVENTIVE ACTIVITY*");
+  if(val("date")) lines.push("Tanggal: "+prettyDate(val("date")));
+  if(val("area")) lines.push("Area: "+val("area"));
+  if(val("ringId")) lines.push("Ring ID: "+val("ringId"));
+  if(val("customer")) lines.push("Customer: "+val("customer"));
+  if(val("teamMember")) lines.push("Team Member: "+val("teamMember"));
+  if(val("spanName")) lines.push("Span Name: "+val("spanName"));
+  if(val("distance")) lines.push("Distance: "+val("distance")+" M");
+  if(val("startTime")||val("finishTime"))
+    lines.push("Waktu: "+(val("startTime")||"-")+" – "+(val("finishTime")||"-")+" WIB");
+  var tp=(parseInt(val("pole7"))||0)+(parseInt(val("pole9"))||0)+(parseInt(val("crossing"))||0);
+  if(tp) lines.push("Total Pole: "+tp+" (7M: "+(val("pole7")||0)+", 9M: "+(val("pole9")||0)+", Crossing: "+(val("crossing")||0)+")");
+  var mats=MATERIALS.filter(function(m){return val(m[0]);})
+                    .map(function(m){return m[1]+" "+val(m[0]);});
+  if(mats.length) lines.push("Material: "+mats.join(", "));
+  var counts=codeCounts();
+  var finds=CODES.filter(function(c){return counts[c];})
+                 .map(function(c){return c+" ×"+counts[c];});
+  lines.push("Temuan checklist: "+(finds.length?finds.join(", "):"tidak ada"));
+  var noted=rows.map(function(r,i){ return {r:r,i:i,note:effectiveNote(r)}; })
+                .filter(function(x){ return x.note; });
+  if(noted.length){
+    lines.push("Keterangan per pole:");
+    noted.forEach(function(x){
+      lines.push("• "+(x.r.pole.trim()||"(tanpa ID Pole)")+": "+x.note);
+    });
+  }
+  if(val("remark")) lines.push("Remark: "+val("remark"));
+  if(resumeValue()) lines.push("Resume: *"+resumeValue()+"*");
+  lines.push("");
+  lines.push("Detail lengkap ada di file PDF terlampir.");
+  return lines.join("\n");
+}
+
+function makePdfBlob(){
+  var doc=buildPDF();
+  return {blob:doc.output("blob"), name:pdfFilename()};
+}
+function downloadBlob(blob,name){
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement("a");
+  a.href=url; a.download=name; a.rel="noopener";
+  document.body.appendChild(a); a.click(); a.remove();
+  /* jangan cabut URL terlalu cepat — di HP lambat unduhan bisa batal
+     sebelum sempat mulai kalau blob-nya sudah dicabut */
+  setTimeout(function(){ URL.revokeObjectURL(url); },60000);
+}
+/* Simpan PDF ke HP. Unduhan blob dari link publik sering diblokir diam-diam
+   oleh browser HP / browser dalam aplikasi, jadi di layar sentuh pakai menu
+   bagikan bawaan HP (ada pilihan simpan ke file / kirim WhatsApp).
+   Di desktop unduhan biasa sudah jalan. */
+function savePdf(out){
+  var coarse=window.matchMedia && window.matchMedia("(pointer:coarse)").matches;
+  var file=null;
+  try{ file=new File([out.blob],out.name,{type:"application/pdf"}); }catch(e){}
+  if(coarse && file && navigator.canShare && navigator.canShare({files:[file]})){
+    navigator.share({files:[file],title:out.name})
+      .then(function(){ toast("PDF tersimpan / terkirim: "+out.name); })
+      .catch(function(err){
+        if(err && err.name==="AbortError") return;
+        downloadBlob(out.blob,out.name);
+        toast("PDF diunduh: "+out.name);
+      });
+    return;
+  }
+  downloadBlob(out.blob,out.name);
+  toast("PDF diunduh: "+out.name);
+}
+
+function getPdfOut(){
+  return ensureLogos().then(function(){ return makePdfBlob(); });
+}
+function pdfError(){ toast("Gagal membuat PDF \u2014 coba ketuk sekali lagi"); }
+
+$("btnPdf").addEventListener("click",function(){
+  getPdfOut().then(savePdf).catch(pdfError);
+});
+
+function sendWa(out){
+  var text=summaryText();
+  var file=null;
+  try{ file=new File([out.blob],out.name,{type:"application/pdf"}); }catch(e){}
+  if(file && navigator.canShare && navigator.canShare({files:[file]})){
+    navigator.share({files:[file],title:"Checklist Preventive Activity",text:text})
+      .then(function(){ toast("Terima kasih, laporan terkirim"); })
+      .catch(function(err){
+        if(err && err.name==="AbortError") return;
+        fallbackWa(out,text);
+      });
+  }else{
+    fallbackWa(out,text);
+  }
+}
+$("btnWa").addEventListener("click",function(){
+  getPdfOut().then(sendWa).catch(pdfError);
+});
+function fallbackWa(out,text){
+  downloadBlob(out.blob,out.name);
+  toast("PDF diunduh \u2014 lampirkan file-nya di chat WhatsApp");
+  var msg=text+"\n\n(PDF sudah saya unduh, saya lampirkan setelah pesan ini.)";
+  setTimeout(function(){
+    window.open("https://wa.me/?text="+encodeURIComponent(msg),"_blank");
+  },600);
+}
+
+/* ============ pratinjau PDF ============ */
+var previewOut=null, previewUrl="";
+function closePreview(){
+  $("previewModal").classList.remove("open");
+  $("previewFrame").removeAttribute("src");
+  /* beri waktu tab PDF / unduhan yang baru diketuk untuk memakai blob-nya */
+  if(previewUrl){ var u=previewUrl; previewUrl=""; setTimeout(function(){ URL.revokeObjectURL(u); },60000); }
+  previewOut=null;
+}
+$("btnPreview").addEventListener("click",function(){
+  var btn=this; btn.disabled=true; btn.textContent="Menyiapkan\u2026";
+  getPdfOut().then(function(out){
+    previewOut=out;
+    if(previewUrl){ var old=previewUrl; setTimeout(function(){ URL.revokeObjectURL(old); },60000); }
+    previewUrl=URL.createObjectURL(out.blob);
+    $("previewFrame").src=previewUrl;
+    $("previewOpenTab").href=previewUrl;
+    var dl=$("previewDownload");
+    dl.href=previewUrl; dl.setAttribute("download",out.name);
+    $("previewName").textContent=out.name;
+    $("previewFileName").textContent=out.name;
+    $("previewFileSize").textContent="Ukuran file: "+Math.max(1,Math.round(out.blob.size/1024))+" KB";
+    $("previewModal").classList.add("open");
+  }).catch(pdfError).then(function(){
+    btn.disabled=false; btn.textContent="Pratinjau PDF";
+  });
+});
+$("previewClose").addEventListener("click",closePreview);
+$("previewModal").addEventListener("click",function(e){ if(e.target===this) closePreview(); });
+document.addEventListener("keydown",function(e){
+  if(e.key==="Escape" && $("previewModal").classList.contains("open")) closePreview();
+});
+$("previewDownload").addEventListener("click",function(e){
+  if(!previewOut) return;
+  /* Di HP pakai menu simpan/bagikan bawaan (unduhan blob sering diblokir
+     browser dalam aplikasi); di desktop tautan unduh ini jalan sendiri. */
+  var coarse=window.matchMedia && window.matchMedia("(pointer:coarse)").matches;
+  var file=null;
+  try{ file=new File([previewOut.blob],previewOut.name,{type:"application/pdf"}); }catch(err){}
+  if(coarse && file && navigator.canShare && navigator.canShare({files:[file]})){
+    e.preventDefault();
+    savePdf(previewOut);
+    return;
+  }
+  toast("PDF diunduh: "+previewOut.name);
+});
+$("previewWa").addEventListener("click",function(){
+  if(previewOut) sendWa(previewOut);
+});
+
+/* ============ reset ============ */
+$("btnReset").addEventListener("click",function(){ $("resetModal").classList.add("open"); });
+$("resetCancel").addEventListener("click",function(){ $("resetModal").classList.remove("open"); });
+$("resetModal").addEventListener("click",function(e){
+  if(e.target===this) this.classList.remove("open");
+});
+$("resetConfirm").addEventListener("click",function(){
+  TEXT_FIELDS.forEach(function(id){ if($(id)) $(id).value=""; });
+  setResume("");
+  rows=[]; for(var i=0;i<10;i++) rows.push(blankRow());
+  sctx.clearRect(0,0,sig.width,sig.height); sigDrawn=false;
+  try{ localStorage.removeItem(DRAFT_KEY); }catch(e){}
+  var d=new Date();
+  $("date").value=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  renderRows(); updateSummary();
+  var st=$("importStatus"); st.textContent=""; st.classList.remove("show");
+  clearTimeout(saveTimer);
+  $("draftStatus").innerHTML="Form kosong. <b>Draft tersimpan otomatis</b> di HP ini saat mulai mengisi.";
+  $("resetModal").classList.remove("open");
+  window.scrollTo({top:0,behavior:"smooth"});
+  toast("Form dikosongkan — siap laporan baru");
+});
+</script>
+</body>
+</html>
