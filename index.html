@@ -4,7 +4,15 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
-<link rel="icon" href="data:," />
+<!-- PWA: bisa dipasang jadi aplikasi (ikon logo RPS), jalan offline via sw.js di root -->
+<meta name="theme-color" content="#0d2b45" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="Checklist Preventive" />
+<link rel="manifest" href="assets/manifest.webmanifest" />
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
 <title>Checklist Preventive Activity</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -42,6 +50,11 @@
   .band h1{font-family:"Barlow Semi Condensed";font-size:clamp(20px,5.4vw,28px);font-weight:700;margin:0;flex:1 1 230px;line-height:1.1;text-align:center}
   .draft-status{font-size:13px;color:#c8d8e6;width:100%}
   .draft-status b{color:var(--yellow);font-weight:600}
+  .install-row{width:100%;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .install-btn{background:var(--yellow);color:var(--yellow-ink);border:0;border-radius:9px;
+               font:600 14.5px "Barlow",system-ui,sans-serif;padding:9px 14px;min-height:42px;cursor:pointer}
+  .install-hint{font-size:13px;color:#c8d8e6}
+  @media (display-mode: standalone){.install-row{display:none}}
   /* sections */
   section.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);
                padding:16px 14px 14px;margin:14px 0}
@@ -209,6 +222,10 @@
     <h1>Checklist Form Preventive Activity</h1>
     <span class="logo-rps-wrap"><img class="logo-img" src="assets/logo-rps.png" alt="RPS — PT Rizki Prima Sakti" width="191" height="69"></span>
     <div class="draft-status" id="draftStatus">Isi form di bawah, lalu unduh PDF atau kirim ke WhatsApp. <b>Draft tersimpan otomatis</b> di HP ini.</div>
+    <div class="install-row" id="installRow">
+      <button type="button" class="install-btn" id="btnInstall">Pasang Aplikasi</button>
+      <span class="install-hint">Pasang di layar utama HP, buka seperti aplikasi — bisa offline juga.</span>
+    </div>
   </div>
 </header>
 
@@ -1541,6 +1558,55 @@ $("resetConfirm").addEventListener("click",function(){
   window.scrollTo({top:0,behavior:"smooth"});
   toast("Form dikosongkan — siap laporan baru");
 });
+</script>
+
+<script>
+/* ============ PWA: pasang aplikasi + offline ============ */
+(function(){
+  var row=document.getElementById("installRow");
+  var btn=document.getElementById("btnInstall");
+  var standalone=(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||
+                 window.navigator.standalone===true;
+  if(standalone&&row) row.style.display="none";
+
+  var deferred=null;
+  window.addEventListener("beforeinstallprompt",function(e){
+    e.preventDefault();
+    deferred=e;
+    if(row&&!standalone) row.style.display="";
+  });
+  window.addEventListener("appinstalled",function(){
+    deferred=null;
+    if(row) row.style.display="none";
+    if(typeof toast==="function") toast("Aplikasi terpasang — buka dari layar utama HP");
+  });
+
+  if(btn) btn.addEventListener("click",function(){
+    if(deferred){
+      deferred["prompt"](); /* API pasang PWA dari beforeinstallprompt, bukan dialog */
+      deferred.userChoice.then(function(){ deferred=null; });
+      return;
+    }
+    var ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+    if(typeof toast==="function"){
+      toast(ios
+        ? "Di Safari: ketuk tombol Bagikan, lalu “Tambahkan ke Layar Utama”"
+        : "Buka menu browser (⋮), lalu pilih “Pasang aplikasi” / “Tambahkan ke layar utama”");
+    }
+  });
+
+  /* Service worker hanya didaftarkan bila sw.js di root memang terlayani
+     (mis. GitHub Pages); di pratinjau yang tidak menyajikan file root,
+     halaman tetap jalan normal tanpa error. */
+  if("serviceWorker" in navigator&&window.isSecureContext&&window.self===window.top){
+    fetch("sw.js",{method:"HEAD"}).then(function(res){
+      if(!res.ok) return null;
+      return navigator.serviceWorker.register("sw.js",{scope:"./"});
+    }).then(function(reg){
+      if(reg) reg.update();
+    }).catch(function(){});
+  }
+})();
 </script>
 </body>
 </html>
