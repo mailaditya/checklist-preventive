@@ -5,7 +5,7 @@
    adalah sw.js di root ini. */
 "use strict";
 
-var CACHE = "checklist-preventive-v1";
+var CACHE = "checklist-preventive-v2";
 
 /* Basis relatif terhadap lokasi sw.js ini, jadi salinan di assets/ pun tetap
    menunjuk file yang benar bila suatu saat dipakai. */

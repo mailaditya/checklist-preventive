@@ -302,7 +302,7 @@
         Ketuk tombol di bawah lalu pilih file KML/KMZ yang sama — ss12/ss24 langsung tertulis di bawah ID Pole-nya, centang &amp; isian lain tidak hilang.
         <button type="button" id="btnReimportKml">Impor Ulang KML/KMZ — Masukkan ss12/ss24</button>
       </div>
-      <p class="import-hint">Pilih file <b>.kml</b> / <b>.kmz</b> — ID Pole terisi berurutan, kode di keterangan KML (KN, NSB, PC, dll) langsung <b>tercentang</b>, <b>ss12/ss24</b> dihitung ke Total Slack <b>dan tetap ditulis sebagai teks biasa di keterangan di bawah ID Pole</b>, <b>c12/c24</b> ke Total Closure, <b>T7/T9</b> ke Total Pole. Pole ID &amp; Coordinate (tikor) Awal–Akhir diambil dari pole pertama &amp; terakhir. Impor ulang file yang sama aman: centangnya langsung masuk, isian manual tidak hilang.</p>
+      <p class="import-hint">Pilih file <b>.kml</b> / <b>.kmz</b> — ID Pole terisi berurutan, keterangan di KML langsung <b>tercentang</b>: kode singkat (KN, NSB, PC, dll) maupun kata penuh (kabel ngondoy, tidak ada steel band, pole miring, dll), baik tertulis di keterangan/description maupun di nama pole setelah ID-nya. <b>ss12/ss24</b> dihitung ke Total Slack <b>dan tetap ditulis sebagai teks biasa di keterangan di bawah ID Pole</b>, <b>c12/c24</b> ke Total Closure, <b>T7/T9</b> ke Total Pole. Pole ID &amp; Coordinate (tikor) Awal–Akhir diambil dari pole pertama &amp; terakhir. Impor ulang file yang sama aman: centangnya langsung masuk, isian manual tidak hilang.</p>
       <p class="import-status" id="importStatus" role="status" aria-live="polite"></p>
     </div>
     <div id="poleRows"></div>
@@ -488,12 +488,12 @@ function blankRow(){ return {pole:"", note:"", coord:"", codes:[], slack:[]}; }
    semuanya dinormalkan jadi "ss12"/"ss24"/"ss48" dan WAJIB tetap tertulis
    di keterangan di bawah ID Pole (web, draft, PDF, teks WA). */
 function ssTokens(text){
-  var out=[], re=/\b(?:ss|slack)[\s\-_.]*(12|24|48)c?\b/gi, m;
+  var out=[], re=/(?:^|[^A-Za-z])(?:ss|slack)[\s\-_.]*(12|24|48)c?(?![0-9A-Za-z])/gi, m;
   while((m=re.exec(String(text||"")))!==null) out.push("ss"+m[1]);
   return out;
 }
 function stripSsTokens(text){
-  return String(text||"").replace(/\b(?:ss|slack)[\s\-_.]*(12|24|48)c?\b/gi," ");
+  return String(text||"").replace(/(^|[^A-Za-z])(?:ss|slack)[\s\-_.]*(12|24|48)c?(?![0-9A-Za-z])/gi,"$1 ");
 }
 /* keterangan efektif pole: token ss dari KML (row.slack) selalu ada di depan,
    walau teks keterangan diedit/draft lama tidak memuatnya */
@@ -724,40 +724,87 @@ function readKmlText(file){
     return new TextDecoder().decode(b);
   });
 }
-/* Keterangan (description) KML, mis. "T7 c12 ss12 AL, KN, PK, NSB & PC (Done)":
+/* Keterangan KML, mis. "T7 c12 ss12 AL, KN, PK, NSB & PC (Done)":
    ss12/ss24/ss48 = Slack 12C/24C/48C — dihitung ke Total Slack DAN tetap ditulis
    di keterangan di bawah ID Pole; c12/c24/c48 = Closure, T7/T9 = Pole 7M/9M,
-   kode checklist (AL, KN, NSB, ...) langsung tercentang, sisa teks = keterangan pole. */
+   kode checklist (AL, KN, NSB, ...) langsung tercentang, sisa teks = keterangan pole.
+   Keterangan juga terbaca bila ditulis kata penuh ("kabel ngondoy",
+   "tidak ada steel band", "pole miring", dst), digabung garis bawah
+   ("KN_NSB_PC"), bertitik ("K.N"), atau huruf kecil. */
+var CODE_PHRASES=[
+  ["AL",["aksesoris lepas","accessories lepas","accesories lepas"]],
+  ["NA",["no aksesoris","tidak ada aksesoris","tanpa aksesoris","no accessories","tidak ada accessories"]],
+  ["NSB",["no steel band","no steelband","tidak ada steel band","tidak ada steelband","tanpa steel band","tanpa steelband","steel band hilang","steelband hilang"]],
+  ["NSS",["no slack support","tidak ada slack support","tanpa slack support"]],
+  ["CB",["closure botol"]],
+  ["PC",["perapihan closure","perapian closure","rapihkan closure","merapikan closure"]],
+  ["CG",["closure gantung"]],
+  ["KN",["kabel ngondoy atau jatuh","kabel ngondoy","kabel ngondoi","kabel jatuh","ngondoy","ngondoi"]],
+  ["PK",["perapian kabel","perapihan kabel","rapihkan kabel","merapikan kabel"]],
+  ["KC",["kabel cacat"]],
+  ["PB",["pole bengkok","tiang bengkok"]],
+  ["PL",["pole miring","tiang miring"]],
+  ["PP",["pemindahan pole","pemindahan tiang","pindah pole","pindah tiang"]],
+  ["GP9",["ganti pole 9","penggantian pole 9","ganti tiang 9"]],
+  ["SP7",["sisipan pole 7","sisip pole 7","sisipan tiang 7"]],
+  ["SP9",["sisipan pole 9","sisip pole 9","sisipan tiang 9"]],
+  ["PH",["pole hilang","tiang hilang"]]
+];
 function parseDescription(desc, totals){
   var text=String(desc||"")
     .replace(/<br\s*\/?>/gi," ").replace(/<[^>]*>/g," ")
     .replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&").replace(/&lt;/gi,"<")
     .replace(/&gt;/gi,">").replace(/&quot;/gi,'"').replace(/&#0?39;/g,"'");
-  var codes=[], slackNotes=[];
+  var codes=[], slackNotes=[], closureNotes=[], poleNotes=[];
+  function addCode(code){ if(codes.indexOf(code)<0) codes.push(code); }
   text=text.replace(/\(\s*done\s*\)/gi," ");
-  text=text.replace(/\b(?:ss|slack)[\s\-_.]*(12|24|48)c?\b/gi,function(m,n){
+  text=text.replace(/(^|[^A-Za-z])(?:ss|slack)[\s\-_.]*(12|24|48)c?(?![0-9A-Za-z])/gi,function(m,pre,n){
     totals["slack"+n]++;
     slackNotes.push("ss"+n);   /* ss12/ss24/ss48 tetap ditulis di keterangan bawah ID Pole */
-    return " ";
+    return pre+" ";
   });
-  text=text.replace(/\b(?:c|closure)\s?(12|24|48)\b/gi,function(m,n){ totals["closure"+n]++; return " "; });
-  text=text.replace(/\bt\s?(7|9)\b/gi,function(m,n){ totals["pole"+n]++; return " "; });
-  text=text.replace(/\b(7|9)\s?m\b/gi,function(m,n){ totals["pole"+n]++; return " "; });
-  var codeRe=new RegExp("\\b("+CODES.slice().sort(function(a,b){return b.length-a.length;}).join("|")+")\\b","gi");
-  text=text.replace(codeRe,function(m){
-    var code=m.toUpperCase();
-    if(codes.indexOf(code)<0) codes.push(code);
-    return " ";
+  text=text.replace(/(^|[^A-Za-z])(?:c|closure)[\s\-_.]*(12|24|48)c?(?![0-9A-Za-z])/gi,function(m,pre,n){
+    totals["closure"+n]++; closureNotes.push("c"+n); return pre+" ";
   });
-  var rest=text.replace(/[\s,;&]+/g," ").replace(/^[\s,;&\-–—]+|[\s,;&\-–—]+$/g,"").trim();
+  text=text.replace(/(^|[^A-Za-z])t[\s\-_.]*(7|9)(?![0-9])/gi,function(m,pre,n){
+    totals["pole"+n]++; poleNotes.push("t"+n); return pre+" ";
+  });
+  text=text.replace(/(^|[^0-9])(7|9)[\s\-_.]*m(?![A-Za-z])/gi,function(m,pre,n){
+    totals["pole"+n]++; poleNotes.push("t"+n); return pre+" ";
+  });
+  /* keterangan kata penuh -> kode tercentang (frasa terpanjang didahulukan) */
+  var phrases=[];
+  CODE_PHRASES.forEach(function(cp){ cp[1].forEach(function(p){ phrases.push([cp[0],p]); }); });
+  phrases.sort(function(a,b){ return b[1].length-a[1].length; });
+  phrases.forEach(function(cp){
+    var pat=cp[1].replace(/[.*+?^${}()|[\]\\]/g,"\\$&").replace(/\s+/g,"[\\s\\-_/]+");
+    text=text.replace(new RegExp("(^|[^A-Za-z])"+pat+"(?![A-Za-z])","gi"),function(m,pre){
+      addCode(cp[0]); return pre+" ";
+    });
+  });
+  /* kode singkat: KN / kn / K.N / KN_NSB / KN1 — pemisah apa pun terbaca */
+  var codePat=CODES.slice().sort(function(a,b){return b.length-a.length;}).map(function(c){
+    return c.split("").join("[._]?");
+  }).join("|");
+  var codeRe=new RegExp("(^|[^A-Za-z])("+codePat+")(?:[0-9]{1,2}(?![0-9]))?(?![A-Za-z])","gi");
+  text=text.replace(codeRe,function(m,pre,raw){
+    addCode(raw.replace(/[._]/g,"").toUpperCase());
+    return pre+" ";
+  });
+  var rest=text.replace(/[\s,;&_\/]+/g," ")
+    .replace(/(^|\s)(dan|and)(?=\s|$)/gi," ")
+    .replace(/\s+/g," ").replace(/^[\s,;&\-–—]+|[\s,;&\-–—]+$/g,"").trim();
   var note=slackNotes.concat(rest?[rest]:[]).join(" ");
-  return {codes:codes, note:note, slack:slackNotes};
+  return {codes:codes, note:note, slack:slackNotes, closure:closureNotes, poleType:poleNotes};
 }
 function parseKmlPoles(text){
   var doc=new DOMParser().parseFromString(text,"text/xml");
   if(!doc || doc.getElementsByTagName("parsererror").length) throw new Error("xml");
-  var marks=doc.getElementsByTagName("Placemark");
-  if(!marks.length) marks=doc.getElementsByTagNameNS("*","Placemark");
+  /* nama tag tidak selalu persis "Placemark" (huruf kecil / namespace lain) */
+  var all=doc.getElementsByTagName("*"), marks=[];
+  for(var a=0;a<all.length;a++){
+    if(((all[a].localName||all[a].tagName||"").toLowerCase())==="placemark") marks.push(all[a]);
+  }
   var out=[];
   var totals={slack12:0,slack24:0,slack48:0,closure12:0,closure24:0,closure48:0,pole7:0,pole9:0};
   for(var i=0;i<marks.length;i++){
@@ -765,34 +812,72 @@ function parseKmlPoles(text){
     for(var j=0;j<pm.children.length;j++){
       var ch=pm.children[j], tag=(ch.localName||ch.tagName||"").toLowerCase();
       if(tag==="name") name=ch.textContent.replace(/\s+/g," ").trim();
-      else if(tag==="description") desc=ch.textContent||"";
+      /* keterangan bisa tersimpan di description ATAU snippet */
+      else if(tag==="description"||tag==="snippet") desc+=" "+(ch.textContent||"");
       else if(tag==="extendeddata"){
         /* sebagian aplikasi menyimpan keterangan di ExtendedData, bukan description */
-        var vals=ch.getElementsByTagName("value");
-        for(var v=0;v<vals.length;v++) desc+=" "+(vals[v].textContent||"");
-        var simples=ch.getElementsByTagName("SimpleData");
-        for(var s2=0;s2<simples.length;s2++) desc+=" "+(simples[s2].textContent||"");
+        var sub=ch.getElementsByTagName("*");
+        for(var v=0;v<sub.length;v++){
+          var stag=(sub[v].localName||sub[v].tagName||"").toLowerCase();
+          if(stag==="value"||stag==="simpledata"){
+            desc+=" "+(sub[v].textContent||"");
+            /* nama field yang isinya kode persis, mis. <Data name="KN"> */
+            var fname=(sub[v].getAttribute&&sub[v].getAttribute("name"))||
+                      (sub[v].parentNode&&sub[v].parentNode.getAttribute&&sub[v].parentNode.getAttribute("name"))||"";
+            if(CODES.indexOf(fname.trim().toUpperCase())>=0) desc+=" "+fname.trim();
+          }
+        }
       }
       else if(tag==="point") hasPoint=true;
       else if(tag==="linestring"||tag==="polygon"||tag==="linearring") hasLineOrArea=true;
       else if(tag==="multigeometry"){
-        if(ch.getElementsByTagName("Point").length) hasPoint=true;
-        if(ch.getElementsByTagName("LineString").length||ch.getElementsByTagName("Polygon").length) hasLineOrArea=true;
+        var geo=ch.getElementsByTagName("*");
+        for(var g2=0;g2<geo.length;g2++){
+          var gtag=(geo[g2].localName||geo[g2].tagName||"").toLowerCase();
+          if(gtag==="point") hasPoint=true;
+          if(gtag==="linestring"||gtag==="polygon") hasLineOrArea=true;
+        }
       }
     }
     if(!name) continue;                    /* placemark tanpa nama (mis. jalur) dilewati */
     if(hasLineOrArea && !hasPoint) continue; /* garis/area bukan pole */
-    var pts=pm.getElementsByTagName("Point");
-    if(pts.length){
-      var cs=pts[0].getElementsByTagName("coordinates");
-      if(cs.length){
-        var first=cs[0].textContent.trim().split(/\s+/)[0].split(",");
-        var lng=parseFloat(first[0]), lat=parseFloat(first[1]);
-        if(isFinite(lat)&&isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180)
-          coord=lat.toFixed(6)+", "+lng.toFixed(6);
-      }
+    var desc2=pm.getElementsByTagName("*"), coordEl=null;
+    for(var p2=0;p2<desc2.length;p2++){
+      if(((desc2[p2].localName||desc2[p2].tagName||"").toLowerCase())!=="coordinates") continue;
+      if(!coordEl) coordEl=desc2[p2];
+      var par=desc2[p2].parentNode;
+      if(par&&((par.localName||par.tagName||"").toLowerCase())==="point"){ coordEl=desc2[p2]; break; }
+    }
+    if(coordEl){
+      var first=coordEl.textContent.trim().split(/\s+/)[0].split(",");
+      var lng=parseFloat(first[0]), lat=parseFloat(first[1]);
+      if(isFinite(lat)&&isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180)
+        coord=lat.toFixed(6)+", "+lng.toFixed(6);
     }
     var parsed=parseDescription(desc,totals);
+    /* Keterangan yang ditulis di NAMA pole setelah ID-nya juga harus
+       tercentang, mis. "001 KN NSB ss24" atau "001_KN_NSB_ss24" —
+       ID Pole tetap ditampilkan penuh seperti di file. Token yang sudah
+       ada di description tidak dihitung dobel. */
+    var tailParts=[];
+    var sp=name.split(" ");
+    if(sp.length>1) tailParts.push(sp.slice(1).join(" "));
+    var us=name.split("_");
+    if(us.length>1) tailParts.push(us.slice(1).join(" "));
+    if(tailParts.length){
+      var tailTotals={slack12:0,slack24:0,slack48:0,closure12:0,closure24:0,closure48:0,pole7:0,pole9:0};
+      var tail=parseDescription(tailParts.join(" "),tailTotals);
+      tail.codes.forEach(function(c){ if(parsed.codes.indexOf(c)<0) parsed.codes.push(c); });
+      tail.slack.forEach(function(tok){
+        if(parsed.slack.indexOf(tok)<0){ parsed.slack.push(tok); totals["slack"+tok.slice(2)]++; }
+      });
+      tail.closure.forEach(function(tok){
+        if(parsed.closure.indexOf(tok)<0){ parsed.closure.push(tok); totals["closure"+tok.slice(1)]++; }
+      });
+      tail.poleType.forEach(function(tok){
+        if(parsed.poleType.indexOf(tok)<0){ parsed.poleType.push(tok); totals["pole"+tok.slice(1)]++; }
+      });
+    }
     /* ss12/ss24 yang tertulis di nama pole juga masuk keterangan bawah ID Pole
        (tidak dihitung dobel kalau sudah ada di description) */
     ssTokens(name).forEach(function(tok){
@@ -862,6 +947,18 @@ function applyImport(list,totals,fileName,merge){
              (checked? " — "+checked+" kode tercentang otomatis" : "")+
              (parts.length? "; "+parts.join(", ") : "")+
              (ssPoles? "; keterangan ss12/ss24 tertulis di bawah ID Pole pada "+ssPoles+" pole." : ".");
+  if(!checked){
+    /* jangan diam saja kalau tidak ada yang tercentang: tunjukkan contoh
+       keterangan yang terbaca dari file supaya formatnya kelihatan */
+    var sample="";
+    for(var si=0;si<list.length;si++){
+      var cand=stripSsTokens(list[si].note).replace(/\s+/g," ").trim();
+      if(cand){ sample=cand; break; }
+    }
+    status+=" Belum ada kode checklist (KN, NSB, PC, dst) yang terbaca dari keterangan KML"+
+            (sample? " — contoh keterangan terbaca: \""+(sample.length>80? sample.slice(0,80)+"…" : sample)+"\"" : " — keterangan di file kosong")+
+            ". Centang manual di tiap pole, atau perbaiki keterangan di KML lalu impor ulang.";
+  }
   var st=$("importStatus"); st.textContent=status; st.classList.add("show");
   toast("✓ "+list.length+" ID Pole terimpor dari "+fileName);
   var firstCard=document.querySelector(".pole-row");
